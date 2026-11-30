@@ -143,7 +143,20 @@ jobs:
       # so what runs in production is exactly what passed the checks.
       - name: Move the production tag
         run: |
-          docker buildx imagetools create --tag "$IMAGE:production" "$IMAGE:$SHA"
+          # `imagetools create --tag` wraps a single image in an index, which gives the tag
+          # a different digest than the image it points at (the first real promote failed
+          # this very check on that). So the manifest is copied as the exact same bytes:
+          # read it raw, PUT it under the new tag. Same bytes, same digest, no rebuild.
+          repo="${IMAGE#ghcr.io/}"
+          token="$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$repo:pull,push" | jq -r .token)"
+          docker buildx imagetools inspect "$IMAGE:$SHA" --raw > manifest.json
+          media_type="$(jq -r .mediaType manifest.json)"
+          curl -fsS -X PUT \
+            -H "Authorization: Bearer $token" \
+            -H "Content-Type: $media_type" \
+            --data-binary @manifest.json \
+            "https://ghcr.io/v2/$repo/manifests/production" > /dev/null
           built="$(docker buildx imagetools inspect "$IMAGE:$SHA" | awk '/^Digest:/{print $2; exit}')"
           promoted="$(docker buildx imagetools inspect "$IMAGE:production" | awk '/^Digest:/{print $2; exit}')"
           if [ "$built" != "$promoted" ]; then

@@ -4679,7 +4679,7 @@ unapprovable. The promote job also refuses to promote a commit unless
 `checks`, `e2e`, `evals` and `container` all succeeded on it, waiting up to 30
 minutes for ones still running, so approving early cannot ship an untested
 build. It verifies after the copy that `:production` and `:<commit>` have the same
-digest. Nothing is rebuilt to promote or roll back: the bytes that passed the
+digest. **The copy is a raw manifest PUT, not `imagetools create`:** the first real promote (2026-11-30, run for #106) moved the tag with `imagetools create --tag`, which wraps a single image in an OCI index, so `:production` had a different digest than `:<commit>` and the check above failed the run after the tag had already moved (the index held the right image; the pipeline had never completed before). The step now reads the manifest raw (`imagetools inspect --raw`, whose sha256 was checked to equal the image digest) and PUTs the same bytes under `production` with a GHCR token. **Unproven until a promote runs:** the PUT could not be tested without push credentials, so the first run after merging is the test; that first deploy of the app was done by `ops/deploy.sh --ref ghcr.io/<repo>:<commit>`. Nothing is rebuilt to promote or roll back: the bytes that passed the
 checks are the bytes that run. The `sha` input of a manual run is validated as 40
 hex characters and passed through the environment rather than interpolated into
 a script, since a workflow input is text somebody typed.
