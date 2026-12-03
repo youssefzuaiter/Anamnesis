@@ -16,7 +16,11 @@ allowBuilds:
 # config package (a ReDoS in Schema.TemplateLiteral, patched in 3.22.1) and minimatch 10 through typescript-eslint's file matching
 # (a DoS through globparts amplification, development only, patched in 11.0.1). Forced to the patched releases; remove each once the
 # package that asks for it allows a patched range itself.
+# 2026-12-03 (alerts 18, 19, 20, all reached only through eslint, development only): 11.0.1 is itself inside two newer minimatch advisories
+# (quadratic compile time in 11.0.0 to 11.0.6, escape() in 7.4.0 to 11.0.7), so that override moved to 11.0.10; cross-spawn 7.0.6 (command
+# injection on Windows, patched in 7.1.0) is forced to 7.1.2.
 overrides:
   katex: 0.19.1
   effect: 3.22.1
-  "minimatch@10": 11.0.1
+  "minimatch@10": 11.0.10
+  "cross-spawn@7": 7.1.2
