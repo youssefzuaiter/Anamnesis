@@ -79,7 +79,8 @@ test("Hide selected words wraps the selection in the next number", async ({ page
   await textBox(page).fill("Paris is the capital of France");
   await expect(hide).toBeDisabled(); // nothing selected yet
 
-  await textBox(page).press("Home");
+  // The caret is placed directly: on a Mac, Home and End may scroll the page instead of moving it, depending on where the page is scrolled.
+  await textBox(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 0));
   for (let i = 0; i < 5; i++) await textBox(page).press("Shift+ArrowRight");
   await expect(hide).toBeEnabled();
   await hide.click();
@@ -90,7 +91,7 @@ test("Hide selected words wraps the selection in the next number", async ({ page
   // the render shows.
   await expect(dialog(page)).toContainText("This makes 1 card.");
 
-  await textBox(page).press("End");
+  await textBox(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
   for (let i = 0; i < 6; i++) await textBox(page).press("Shift+ArrowLeft");
   await hide.click();
   await expect(textBox(page)).toHaveValue("{{c1::Paris}} is the capital of {{c2::France}}");
@@ -182,7 +183,7 @@ test("a selection that begins in the title and runs into the text shows no tray"
 test("a selection that begins in the text and runs into the side rail shows no tray", async ({ page }) => {
   await makeNote(page, `Rail ${Date.now()}`, "Body text of the note.");
 
-  await selectAcross(page, "[data-note-body]", '[aria-label="Note context"]');
+  await selectAcross(page, "[data-note-body]", '[aria-labelledby="around-heading"]');
   expect(await page.evaluate(() => window.getSelection()?.toString().length)).toBeGreaterThan(3);
   await page.waitForTimeout(700);
   await expect(tray(page)).toHaveCount(0);
