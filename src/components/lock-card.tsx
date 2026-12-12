@@ -81,7 +81,7 @@ export function LockButton({ noteId, title, blocked }: { noteId: string; title: 
 
   return (
     <>
-      <button type="button" onClick={open} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-medium transition-colors hover:text-text sm:min-h-0">
+      <button type="button" onClick={open} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong px-3.5 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle sm:min-h-9">
         <Icon name="lock" className="size-4" />
         Lock
       </button>

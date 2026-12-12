@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { openNoteMore } from "./note-page";
 
 /**
  * Nothing here depends on a model: CI has one and this machine often does not. Notes are shorter
@@ -65,6 +66,7 @@ test("the Quiz me link on a note starts a quiz of its cards", async ({ page }) =
   await addBasic(page, url, `Second question ${s}?`, "beta");
 
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await expect(page).toHaveURL(/\/quiz\?scope=note:[0-9a-f-]{36}$/);
   await expect(main(page)).toContainText(`Quiz note ${s}`);
@@ -132,6 +134,7 @@ test("a card can be skipped without grading, and the person's own grade wins ove
   await addBasic(page, url, `Override two ${s}?`, "dos");
 
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await start(page).click();
 
@@ -159,6 +162,7 @@ test("an answer the rules cannot decide still lets the person grade and finish, 
   await addBasic(page, url, `Undecided one ${s}: what organelle makes most of a cell's ATP?`, "the mitochondria");
 
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await start(page).click();
   await answerBox(page).fill("Something in the cell that is quite large and has a double membrane, I think.");
@@ -179,6 +183,7 @@ test("a double click on Check answer checks once and does not skip a question", 
   await addBasic(page, url, `Twice two ${s}?`, "beta");
 
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await start(page).click();
   await answerBox(page).fill("alpha");
@@ -198,6 +203,7 @@ test("a double click on a grade records one review and counts the question once"
   await addBasic(page, url, `Grade twice two ${s}?`, "beta");
 
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await start(page).click();
   await answerBox(page).fill("alpha");
@@ -218,6 +224,7 @@ test("a double click on a grade records one review and counts the question once"
 test("a note with almost no text and no cards says there is nothing to quiz yet", async ({ page }) => {
   const url = await makeNote(page, `Empty ${Date.now()}`, "Short.");
   await page.goto(url);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
   await start(page).click();
 
@@ -262,6 +269,7 @@ for (const scheme of ["light", "dark"] as const) {
     };
 
     await page.goto(url);
+    await openNoteMore(page);
     await main(page).getByRole("link", { name: "Quiz me on this note" }).click();
     await tall(start(page), "Start quiz");
     for (const label of await main(page).locator("label:has(input[type=radio])").all()) await tall(label, "count");
@@ -288,6 +296,7 @@ test("the note page header keeps its breadcrumb and fits narrow phones with the 
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto(url);
+    await openNoteMore(page);
     await expect(page.getByRole("link", { name: "Quiz me on this note" })).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

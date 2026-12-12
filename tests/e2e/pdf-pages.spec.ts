@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
+import { openNoteMore } from "./note-page";
 
 /**
  * A PDF imported through the browser keeps its page markers, so its note offers "Ask about this paper", and an ordinary note does not.
@@ -57,6 +58,7 @@ test("an imported PDF offers 'Ask about this paper' and shows its page markers; 
 
   await expect(main(page)).toContainText("Gradient descent on the first page");
   await expect(main(page)).toContainText("1 of 2");
+  await openNoteMore(page);
   await expect(main(page).getByRole("link", { name: "Ask about this paper" })).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Ask about this note" })).toHaveCount(0);
 
@@ -66,6 +68,7 @@ test("an imported PDF offers 'Ask about this paper' and shows its page markers; 
   await main(page).getByRole("button", { name: "Create note" }).click();
   await page.waitForURL(/\/notes\/[0-9a-f-]{36}$/);
   noteIds.push(page.url().split("/").pop()!);
+  await openNoteMore(page);
   await expect(main(page).getByRole("link", { name: "Ask about this note" })).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Ask about this paper" })).toHaveCount(0);
 });
