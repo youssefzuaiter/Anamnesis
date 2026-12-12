@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
+import { openNoteTab } from "./note-page";
 
 /** TODO lines become tasks (ROADMAP item 33): the note's card, confirmed by the person. */
 
@@ -38,6 +39,7 @@ test("the card lists the open lines, unticked ones stay lines, and confirming ma
   const id = await noteWith(`- [ ] ${keep}\nTODO: ${skip}\n- [x] Already finished ${stamp}\n`);
 
   await page.goto(`/notes/${id}`);
+  await openNoteTab(page, "Tools");
   const card = page.locator("main").getByRole("region", { name: "Tasks from this note" });
   await expect(card.getByRole("checkbox")).toHaveCount(2);
   await card.getByRole("checkbox", { name: skip }).uncheck();
@@ -55,6 +57,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 375, height: 812 });
     const id = await noteWith(`- [ ] A fairly long line that has to wrap on a narrow screen because it is long ${randomUUID()}\n`);
     await page.goto(`/notes/${id}`);
+    await openNoteTab(page, "Tools");
     await expect(page.locator("main").getByRole("region", { name: "Tasks from this note" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });

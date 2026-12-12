@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openNoteTab } from "./note-page";
 
 /**
  * Assertions read `main`, never `body`. `body.textContent` includes script
@@ -173,6 +174,7 @@ test("a file can be attached to a note and removed again", async ({
   await main(page).getByRole("button", { name: /create note/i }).click();
   await page.waitForURL(/\/notes\/[0-9a-f-]{36}$/);
 
+  await openNoteTab(page, "Files");
   await page
     .getByLabel("File to attach")
     .setInputFiles({
