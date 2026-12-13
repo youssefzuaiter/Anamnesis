@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openNoteMore } from "./note-page";
 
 const chat = (page: Page, data: unknown) => page.request.post("/api/ai/chat", { data });
 
@@ -133,6 +134,7 @@ test("the Ask about links open the assistant with that scope chosen", async ({ p
   await expect(main(page).getByText("Searching only this project: its notes, tasks and events.")).toBeVisible();
 
   const note = await makeNote(page);
+  await openNoteMore(page);
   await main(page).getByRole("link", { name: "Ask about this note" }).click();
   await page.waitForURL(`**/ai?scope=note:${note.id}`);
   await expect(picker(page)).toHaveValue(`note:${note.id}`);

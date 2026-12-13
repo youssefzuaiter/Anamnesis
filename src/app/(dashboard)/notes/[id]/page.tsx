@@ -39,8 +39,10 @@ import { TodoCard } from "@/components/todo-card";
 import { proposeTodoTasks } from "@/services/todo-service";
 import { reasonLine } from "@/lib/link-reason";
 import { normalizeTitle } from "@/lib/wiki-links";
-import { Icon } from "@/components/icons";
 import { PrintButton } from "@/components/print-button";
+import { NoteAround } from "@/components/note-around";
+import { NoteMoreMenu } from "@/components/note-more-menu";
+import { MENU_ITEM } from "@/components/menu-item";
 import { citedKeys } from "@/lib/citations";
 import { splitPdfPages } from "@/lib/pdf-pages";
 import { referencesByKeys } from "@/services/reference-service";
@@ -133,12 +135,16 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const place = course ? `${course.code} ${course.title}` : project?.title;
   const deleteThisNote = deleteNoteAction.bind(null, note.id);
 
+  const linkCount = outgoing.length + backlinks.length;
+  const toReview = suggestions.length + mentions.length;
+  const heading = "mb-1.5 text-xs font-semibold text-text-faint";
+
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 print:block gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="mx-auto max-w-3xl">
       <article className="min-w-0">
         <nav
           aria-label="Breadcrumb"
-          className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-text-faint print:hidden"
+          className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-text-faint print:hidden"
         >
           <span className="min-w-0 truncate">
             <Link href="/notes" className="font-medium transition-colors hover:text-text">
@@ -147,101 +153,102 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
             {place && <span aria-hidden="true"> / </span>}
             {place && <span>{place}</span>}
           </span>
-          <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Link
-              href={scopeHref({ kind: "note", id: note.id })}
-              className="font-medium transition-colors hover:text-text"
-            >
-              {splitPdfPages(note.content) ? "Ask about this paper" : "Ask about this note"}
-            </Link>
-            <Link
-              href={quizHref({ kind: "note", id: note.id })}
-              className="font-medium transition-colors hover:text-text"
-            >
-              Quiz me on this note
-            </Link>
-            <LockButton
-              noteId={note.id}
-              title={note.title}
-              blocked={
-                attachments.length > 0
-                  ? "This note has attached files, which are not encrypted. Remove them to lock it."
-                  : cards.length > 0
-                    ? "Flashcards made from this note hold copies of its text. Delete them to lock it."
-                    : null
-              }
-            />
-            <Link
-              href={`/notes/${note.id}/history`}
-              className="inline-flex shrink-0 items-center gap-1.5 font-medium transition-colors hover:text-text"
-            >
-              <Icon name="clock" className="size-4" />
-              History
-            </Link>
-            <PrintButton />
-          </span>
         </nav>
 
-        <NoteView
-          header={
-            <>
-              <h1 className="text-[32px] font-bold leading-tight text-text">
-                {note.isFavorite && (
-                  <>
-                    <span aria-hidden="true" className="mr-2 text-accent-ink">
-                      ★
+        {/* The few things done to a note often; the rest are under More. New card lives here, not in the cards tab, because its
+            selection tray and dialog must stay on screen whichever tab is open. */}
+        <div role="group" aria-label="Note actions" className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+          <LockButton
+            noteId={note.id}
+            title={note.title}
+            blocked={
+              attachments.length > 0
+                ? "This note has attached files, which are not encrypted. Remove them to lock it."
+                : cards.length > 0
+                  ? "Flashcards made from this note hold copies of its text. Delete them to lock it."
+                  : null
+            }
+          />
+          <CardMaker noteId={note.id} />
+          <span className="ml-auto">
+            <NoteMoreMenu>
+              <Link href={scopeHref({ kind: "note", id: note.id })} className={MENU_ITEM}>
+                {splitPdfPages(note.content) ? "Ask about this paper" : "Ask about this note"}
+              </Link>
+              <Link href={quizHref({ kind: "note", id: note.id })} className={MENU_ITEM}>
+                Quiz me on this note
+              </Link>
+              <Link href={`/notes/${note.id}/history`} className={MENU_ITEM}>
+                History
+              </Link>
+              <PrintButton className={MENU_ITEM} />
+            </NoteMoreMenu>
+          </span>
+        </div>
+
+        {/* The note is one raised page, so where it stops is plain to see. */}
+        <div className="rounded-2xl border border-border-subtle bg-surface p-5 shadow-card sm:p-8 print:border-0 print:p-0 print:shadow-none">
+          <NoteView
+            header={
+              <>
+                <h1 className="break-words text-[26px] font-bold leading-tight text-text sm:text-[32px]">
+                  {note.isFavorite && (
+                    <>
+                      <span aria-hidden="true" className="mr-2 text-accent-ink">
+                        ★
+                      </span>
+                      <span className="sr-only">Favourite: </span>
+                    </>
+                  )}
+                  {note.title}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  {place && (
+                    <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent-ink">
+                      {place}
                     </span>
-                    <span className="sr-only">Favourite: </span>
-                  </>
-                )}
-                {note.title}
-              </h1>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                {place && (
-                  <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent-ink">
-                    {place}
+                  )}
+                  {note.tags.map((name) => (
+                    <Link
+                      key={name}
+                      href={`/notes?tag=${encodeURIComponent(name)}`}
+                      className="rounded-full bg-surface-subtle px-2.5 py-1 text-text-muted hover:text-text"
+                    >
+                      #{name}
+                    </Link>
+                  ))}
+                  <span className="px-1 font-medium text-text-faint">
+                    Edited {EDITED.format(note.updatedAt)}
                   </span>
-                )}
-                {note.tags.map((name) => (
-                  <Link
-                    key={name}
-                    href={`/notes?tag=${encodeURIComponent(name)}`}
-                    className="rounded-full bg-surface-subtle px-2.5 py-1 text-text-muted hover:text-text"
-                  >
-                    #{name}
-                  </Link>
-                ))}
-                <span className="px-1 font-medium text-text-faint">
-                  Edited {EDITED.format(note.updatedAt)}
-                </span>
-              </div>
-            </>
-          }
-          body={
-            <NoteContent
-              content={note.content}
-              links={linkTargets}
-              citations={citationContext(references.map((fields) => ({ id: fields.id, fields })), cited)}
-            />
-          }
-          editor={
-            <NoteEditor
-              action={updateThisNote}
-              submitLabel="Save changes"
-              projects={projects}
-              courses={courses}
-              initial={{
-                title: note.title,
-                content: note.content,
-                tags: note.tags,
-                isFavorite: note.isFavorite,
-                projectId: note.projectId,
-                courseId: note.courseId,
-              }}
-              onDelete={deleteThisNote}
-            />
-          }
-        />
+                </div>
+              </>
+            }
+            body={
+              <NoteContent
+                content={note.content}
+                links={linkTargets}
+                citations={citationContext(references.map((fields) => ({ id: fields.id, fields })), cited)}
+              />
+            }
+            editor={
+              <NoteEditor
+                action={updateThisNote}
+                submitLabel="Save changes"
+                projects={projects}
+                courses={courses}
+                initial={{
+                  title: note.title,
+                  content: note.content,
+                  tags: note.tags,
+                  isFavorite: note.isFavorite,
+                  projectId: note.projectId,
+                  courseId: note.courseId,
+                }}
+                onDelete={deleteThisNote}
+              />
+            }
+          />
+        </div>
 
         {focusSwitches.tracking && (
           <FocusTracker
@@ -250,75 +257,109 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
             courseSelector='select[name="courseId"]'
           />
         )}
-
-        <section className="mt-10 flex flex-col gap-3 border-t border-border-subtle pt-6 print:hidden">
-          <GenerateCards noteId={note.id} existing={cards.length} />
-          <CardMaker noteId={note.id} />
-        </section>
       </article>
 
-      {/* The note's context sits beside it on a wide screen and below it on a
-          narrow one; in the DOM it always follows the note itself. */}
-      <aside aria-label="Note context" className="flex flex-col gap-4 xl:pt-12 print:hidden">
-        <section className={RAIL_CARD}>
-          <NoteLinks
-            outgoing={outgoing}
-            backlinks={backlinks}
-            unresolved={unresolved}
-          />
-        </section>
+      {/* Everything below is about the note, not part of it. In the DOM it follows the note itself. */}
+      <section aria-labelledby="around-heading" className="mt-10 print:hidden">
+        <div aria-hidden="true" className="mb-5 flex items-center gap-3 text-xs font-bold tracking-wide text-text-faint">
+          <span className="h-px flex-1 bg-border-subtle" />
+          END OF NOTE
+          <span className="h-px flex-1 bg-border-subtle" />
+        </div>
+        <h2 id="around-heading" className="text-xl font-bold text-text">
+          Around this note
+        </h2>
+        <p className="mb-3 text-sm text-text-muted">Everything below is about the note, not part of it.</p>
 
-        <LinkCard
-          key={`suggested-${note.id}`}
-          heading="Suggested links"
-          buttonLabel="Add link"
-          writesInto="this"
-          noteId={note.id}
-          rows={suggestions.map(suggestionRow)}
+        <NoteAround
+          label="Around this note"
+          tabs={[
+            {
+              id: "links",
+              label: "Links",
+              count: linkCount,
+              flag: toReview > 0 ? `${toReview} to review` : null,
+              content: (
+                <>
+                  <section className={RAIL_CARD} aria-label="Links">
+                    <NoteLinks outgoing={outgoing} backlinks={backlinks} unresolved={unresolved} />
+                  </section>
+                  <LinkCard
+                    key={`suggested-${note.id}`}
+                    heading="Suggested links"
+                    buttonLabel="Add link"
+                    writesInto="this"
+                    noteId={note.id}
+                    rows={suggestions.map(suggestionRow)}
+                  />
+                  <LinkCard
+                    key={`mentions-${note.id}`}
+                    heading="Mentions this note"
+                    help='Adding a link puts this note under "See also" in that note.'
+                    buttonLabel="Add link there"
+                    writesInto="listed"
+                    noteId={note.id}
+                    rows={mentions.map(mentionRow)}
+                  />
+                  <section className={RAIL_CARD}>
+                    <RelatedItems items={related} />
+                  </section>
+                </>
+              ),
+            },
+            {
+              id: "cards",
+              label: "Cards",
+              count: cards.length,
+              content: (
+                <section className={RAIL_CARD} aria-label="Flashcards">
+                  <h2 className={heading}>Flashcards</h2>
+                  <GenerateCards noteId={note.id} existing={cards.length} />
+                </section>
+              ),
+            },
+            {
+              id: "tools",
+              label: "Tools",
+              flag: todoTitles.length > 0 ? `${todoTitles.length} ${todoTitles.length === 1 ? "task" : "tasks"} found` : null,
+              content: (
+                <>
+                  <section className={RAIL_CARD} aria-label="Summary">
+                    <SummaryCard noteId={note.id} />
+                  </section>
+                  <section className={RAIL_CARD} aria-label="Translate">
+                    <TranslateCard noteId={note.id} />
+                  </section>
+                  {todoTitles.length > 0 && (
+                    <section className={RAIL_CARD} aria-label="Tasks from this note">
+                      <TodoCard key={note.id} noteId={note.id} titles={todoTitles} />
+                    </section>
+                  )}
+                </>
+              ),
+            },
+            {
+              id: "files",
+              label: "Files",
+              count: attachments.length,
+              content: (
+                <section className={RAIL_CARD}>
+                  <NoteAttachments
+                    noteId={note.id}
+                    attachments={attachments.map((attachment) => ({
+                      id: attachment.id,
+                      filename: attachment.filename,
+                      mimeType: attachment.mimeType,
+                      size: `${Math.max(1, Math.round(attachment.byteSize / 1024))} KB`,
+                      isImage: attachment.mimeType.startsWith("image/"),
+                    }))}
+                  />
+                </section>
+              ),
+            },
+          ]}
         />
-
-        <LinkCard
-          key={`mentions-${note.id}`}
-          heading="Mentions this note"
-          help='Adding a link puts this note under "See also" in that note.'
-          buttonLabel="Add link there"
-          writesInto="listed"
-          noteId={note.id}
-          rows={mentions.map(mentionRow)}
-        />
-
-        <section className={RAIL_CARD}>
-          <RelatedItems items={related} />
-        </section>
-
-        <section className={RAIL_CARD} aria-label="Summary">
-          <SummaryCard noteId={note.id} />
-        </section>
-
-
-        <section className={RAIL_CARD} aria-label="Translate">
-          <TranslateCard noteId={note.id} />
-        </section>
-
-        {todoTitles.length > 0 && (
-          <section className={RAIL_CARD} aria-label="Tasks from this note">
-            <TodoCard key={note.id} noteId={note.id} titles={todoTitles} />
-          </section>
-        )}
-
-        <section className={RAIL_CARD}>
-          <NoteAttachments
-            noteId={note.id}
-            attachments={attachments.map((attachment) => ({
-              id: attachment.id,
-              filename: attachment.filename,
-              mimeType: attachment.mimeType,
-              size: `${Math.max(1, Math.round(attachment.byteSize / 1024))} KB`,
-              isImage: attachment.mimeType.startsWith("image/"),
-            }))}
-          />
-        </section>
-      </aside>
+      </section>
     </div>
   );
 }

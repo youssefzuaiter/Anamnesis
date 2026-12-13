@@ -1514,6 +1514,16 @@ prompt, since the prompt's behaviour is measured by the evals and a visual chang
 should not move it. In `next dev`, Next.js's own indicator badge sits over the phone
 tab bar's More button; production builds do not show it.
 
+## The note page: the note, then what is about it
+
+A first outside reader could not tell where a note ended: seven equal boxes followed the text. Shown as a clickable before-and-after page and approved.
+
+- **The note is one raised surface** (title, tags, text, references), then an "END OF NOTE" rule, then **Around this note**: four tabs, Links (links, suggestions, mentions, related), Cards, Tools (summary, translate, tasks from lines) and Files. One column; the side rail is gone. This replaces "beside the note on a wide screen" under Quiet Studio and the "side rail" wording in older sections.
+- **Every panel stays mounted and hidden**, so a summary still being written survives a switch of tab. A dot on a tab (with its words for a screen reader) says something is waiting: links to review, task lines found.
+- **Top of the page:** Lock, New card, and **More** (Ask, Quiz me, History, Print). New card is not in the Cards tab because its selection tray and dialog cannot appear from inside a hidden panel.
+- **Browser tests** open a tab or More through `tests/e2e/note-page.ts`.
+- **Found by testing:** on a Mac, Home and End may scroll the page instead of moving a textarea's caret, depending on the page's scroll position; the "Hide selected words" test places the caret itself.
+
 ## Maths and code in notes
 
 A note's reading view typesets `$...$` (inline) and `$$...$$` (block) with KaTeX and

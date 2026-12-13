@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
+import { openNoteMore } from "./note-page";
 
 /** Print-ready notes (ROADMAP item 34): the print stylesheet, emulated, for a note and for a course. */
 
@@ -66,7 +67,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Edit" })).toBeHidden();
-    await expect(page.getByRole("complementary", { name: "Note context" })).toBeHidden();
+    await expect(page.locator('[aria-labelledby="around-heading"]')).toBeHidden();
     await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
     // ... and the note is not.
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
@@ -107,6 +108,7 @@ test("a very long line of code wraps inside the printed page instead of running 
 test("on screen the same note keeps its chrome and offers the print button", async ({ page }) => {
   const id = await note(`Screen ${randomUUID().slice(0, 6)}`, "plain");
   await page.goto(`/notes/${id}`);
+  await openNoteMore(page);
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
   let printed = 0;

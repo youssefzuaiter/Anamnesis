@@ -5,7 +5,7 @@ function main(page: Page) {
   return page.locator("main");
 }
 
-const rail = (page: Page) => main(page).getByRole("complementary", { name: "Note context" });
+const rail = (page: Page) => main(page).getByRole("region", { name: "Around this note" });
 const card = (page: Page, heading: string) =>
   rail(page)
     .locator("section")

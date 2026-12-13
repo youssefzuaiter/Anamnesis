@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
+import { openNoteTab } from "./note-page";
 
 /** The Translate card on a note, driven through the browser. No engine is involved: a note with no text in it is refused before one is asked. */
 async function sql(statement: string, params: unknown[] = []) {
@@ -27,6 +28,7 @@ const card = (page: Page) => page.getByRole("region", { name: "Translate" });
 
 test("the card offers the listed languages and says a note with no text cannot be translated", async ({ page }) => {
   await page.goto(`/notes/${noteId}`);
+  await openNoteTab(page, "Tools");
   await expect(card(page)).toContainText("machine translation");
   const options = await card(page).getByLabel("Language").locator("option").allTextContents();
   expect(options).toEqual(expect.arrayContaining(["English", "Turkish", "German"]));
@@ -38,6 +40,7 @@ test("the card offers the listed languages and says a note with no text cannot b
 
 test("the route refuses an unlisted language and a note that is not yours, writing nothing", async ({ page }) => {
   await page.goto(`/notes/${noteId}`);
+  await openNoteTab(page, "Tools");
   const post = (body: unknown) => page.evaluate(async (b) => {
     const r = await fetch("/api/ai/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
     return r.status;
@@ -51,6 +54,7 @@ test("the route refuses an unlisted language and a note that is not yours, writi
 test("on a phone the card fits the page", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/notes/${noteId}`);
+  await openNoteTab(page, "Tools");
   await expect(card(page)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

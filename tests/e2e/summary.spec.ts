@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
+import { openNoteTab } from "./note-page";
 
 /**
  * Summarise a note: the card, and who may ask. What the model writes is measured in the evals
@@ -38,6 +39,7 @@ async function myNote(title: string, content: string) {
 test("a note offers to be summarised into a new note, said plainly", async ({ page }) => {
   const id = await myNote(`Summarise me ${randomUUID().slice(0, 6)}`, "Gradient descent moves the weights against the gradient.");
   await page.goto(`/notes/${id}`);
+  await openNoteTab(page, "Tools");
   const card = main(page).getByRole("region", { name: "Summary" });
   await expect(card).toContainText("You read it before anything is saved.");
   await expect(card.getByRole("button", { name: "Summarise into a new note" })).toBeEnabled();
@@ -70,6 +72,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 375, height: 812 });
     const id = await myNote("A note on a phone", "Short text to summarise.");
     await page.goto(`/notes/${id}`);
+    await openNoteTab(page, "Tools");
     await expect(main(page).getByRole("button", { name: "Summarise into a new note" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
