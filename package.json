@@ -48,7 +48,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/mdast": "4.0.4",
     "@types/node": "^26",
