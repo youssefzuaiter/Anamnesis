@@ -6,6 +6,7 @@ import {
   MAX_CANVASES,
   MAX_CARDS,
   MAX_LINES,
+  blockSlots,
   cardHeight,
   checkCardInput,
   checkGroup,
@@ -18,11 +19,13 @@ import {
   type CanvasView,
   type CardKind,
   type CardView,
+  type CollectionAdded,
   type Group,
   type LinkedNote,
   type Sources,
 } from "@/lib/canvas";
 import * as repo from "@/repositories/canvas-repository";
+import { listCollections, runCollection } from "@/services/collection-service";
 
 /** The most notes one "add the notes this note links to" adds. */
 export const MAX_LINKED_ADD = 10;
@@ -197,11 +200,18 @@ export async function sources(userId: string, rawCanvasId: unknown, rawQuery: un
   const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 100) : "";
   const cards = await repo.listCards(userId, canvas.id);
   const on = (kind: string) => cards.filter((c) => c.kind === kind && c.refId).map((c) => c.refId as string);
-  const [notes, tasks, images] = await Promise.all([repo.searchNotes(userId, query, on("note")), repo.searchTasks(userId, query, on("task")), repo.searchImages(userId, query, on("image"))]);
+  const [notes, tasks, images, collections] = await Promise.all([
+    repo.searchNotes(userId, query, on("note")),
+    repo.searchTasks(userId, query, on("task")),
+    repo.searchImages(userId, query, on("image")),
+    listCollections(userId),
+  ]);
+  const wanted = query.toLowerCase();
   return {
     notes: notes.map((n) => ({ id: n.id, title: n.title, locked: n.locked })),
     tasks: tasks.map((t) => ({ id: t.id, title: t.title, due: day(t.dueDate) })),
     images: images.map((i) => ({ id: i.id, filename: i.filename, noteTitle: i.noteTitle })),
+    collections: collections.filter((c) => c.name.toLowerCase().includes(wanted)).map((c) => ({ id: c.id, name: c.name })),
   };
 }
 
@@ -233,5 +243,37 @@ export async function addLinkedNotes(userId: string, rawCanvasId: unknown, rawCa
     return { refId: m.id, ...slot };
   });
   await repo.createCardsWithLines(userId, canvas.id, card.id, at, "links to");
+  return view(userId, canvas.id, canvas.name);
+}
+
+/**
+ * Puts every note a collection shows on the board as a card (ROADMAP item 73), newest edit first. Notes already on the board are left
+ * where they are; when the board fills up the rest are counted, not added. Only the collection's id comes from the browser.
+ */
+export async function addCollection(userId: string, rawCanvasId: unknown, collectionId: unknown): Promise<CollectionAdded> {
+  const canvas = await open(userId, rawCanvasId);
+  const { rows, saved } = await runCollection(userId, collectionId);
+  let already = 0;
+  let left = 0;
+  const added = await repo.addNoteCards(userId, canvas.id, (cards) => {
+    const on = new Set(cards.filter((c) => c.kind === "note").map((c) => c.refId));
+    const fresh = rows.filter((r) => !on.has(r.id));
+    const room = Math.max(0, MAX_CARDS - cards.length);
+    if (fresh.length > 0 && room === 0) throw invalid(`This board is full: it can hold ${MAX_CARDS} cards.`);
+    already = rows.length - fresh.length;
+    const take = fresh.slice(0, room);
+    left = fresh.length - take.length;
+    const slots = blockSlots(cards, take.length);
+    return take.map((r, i) => ({ refId: r.id, ...slots[i] }));
+  });
+  if (!added) throw NOT_FOUND();
+  return { board: await view(userId, canvas.id, canvas.name), name: saved.name, added, already, left };
+}
+
+/** Takes several cards off the board at once (the undo of adding a collection). An id that is not on this board is ignored. */
+export async function removeCards(userId: string, rawCanvasId: unknown, rawIds: unknown): Promise<CanvasView> {
+  const canvas = await open(userId, rawCanvasId);
+  if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > MAX_CARDS || !rawIds.every((id) => typeof id === "string" && id.length <= 64)) throw invalid("Those are not cards.");
+  await repo.deleteCards(userId, canvas.id, rawIds as string[]);
   return view(userId, canvas.id, canvas.name);
 }

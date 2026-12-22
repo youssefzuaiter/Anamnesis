@@ -10,6 +10,9 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/api-response";
 import * as canvas from "@/services/canvas-service";
+import { addNoteCards } from "@/repositories/canvas-repository";
+import * as collections from "@/services/collection-service";
+import * as props from "@/services/note-property-service";
 import { createNote, deleteNote } from "@/services/note-service";
 import { MAX_CANVASES, MAX_CARDS, MAX_LINES, MAX_X, MAX_Y, CARD_W, cardHeight } from "@/lib/canvas";
 
@@ -450,4 +453,113 @@ test("a text card has no linked notes", async () => {
   const { u, id } = await setup();
   const card = (await canvas.addCard(u, id, { kind: "text", text: "plain" })).cards[0].id;
   assert.deepEqual(await canvas.linkedNotes(u, id, card), []);
+});
+
+// --- a whole collection (item 73) ---------------------------------------------------------------------------------------
+
+const everything = (over: Record<string, unknown> = {}) => ({ name: "Papers", view: "table", tag: null, conditions: [], groupBy: null, dateBy: null, columns: [], ...over });
+const tagged = (title: string, tag = "paper") => ({ ...input(title, "text of it"), tags: [tag] });
+
+test("a collection's notes are added as cards, only the ones not there yet, and no note changes", async () => {
+  const { u, id } = await setup();
+  const a = await createNote(u, tagged("Attention"));
+  const b = await createNote(u, tagged("Adam"));
+  await createNote(u, tagged("Groceries", "home"));
+  await createNote(u, tagged("Old paper")).then((n) => deleteNote(u, n.id));
+  const c = await collections.createCollection(u, everything({ tag: "paper" }));
+  await canvas.addCard(u, id, { kind: "note", refId: a.id });
+  const before = await prisma.note.findMany({ where: { userId: u }, orderBy: { id: "asc" } });
+  const r = await canvas.addCollection(u, id, c.id);
+  assert.deepEqual([r.added.length, r.already, r.left, r.name], [1, 1, 0, "Papers"]);
+  assert.deepEqual(r.board.cards.map((x) => x.title).sort(), ["Adam", "Attention"]);
+  assert.equal(r.added[0], cardByTitle(r.board, "Adam").id);
+  assert.equal(cardByTitle(r.board, "Adam").href, `/notes/${b.id}`);
+  assert.deepEqual(await prisma.note.findMany({ where: { userId: u }, orderBy: { id: "asc" } }), before);
+  const again = await canvas.addCollection(u, id, c.id);
+  assert.deepEqual([again.added.length, again.already], [0, 2]);
+});
+
+test("a locked note in a collection is added by its title only", async () => {
+  const { u, id } = await setup();
+  const n = await createNote(u, tagged("Secret"));
+  await prisma.note.update({ where: { id: n.id }, data: { locked: true, content: "nxl1:cipher" } });
+  const c = await collections.createCollection(u, everything());
+  const card = (await canvas.addCollection(u, id, c.id)).board.cards[0];
+  assert.deepEqual([card.title, card.state, card.excerpt], ["Secret", "locked", null]);
+});
+
+test("a collection fills the board to its limit and says how many were left out; a full board is refused", async () => {
+  const { u, id } = await setup();
+  for (let i = 0; i < 5; i += 1) await createNote(u, tagged(`P${i}`));
+  const c = await collections.createCollection(u, everything());
+  await prisma.canvasCard.createMany({ data: Array.from({ length: MAX_CARDS - 3 }, (_, i) => ({ userId: u, canvasId: id, kind: "text", text: `f${i}`, x: i, y: 0 })) });
+  const r = await canvas.addCollection(u, id, c.id);
+  assert.deepEqual([r.added.length, r.left, r.board.cards.length], [3, 2, MAX_CARDS]);
+  assert.deepEqual(r.board.cards.filter((x) => x.kind === "note").map((x) => x.title), ["P4", "P3", "P2"]);
+  await refuses(canvas.addCollection(u, id, c.id), "VALIDATION_ERROR");
+  assert.equal(await prisma.canvasCard.count({ where: { canvasId: id } }), MAX_CARDS);
+});
+
+test("adding the same collection twice at once adds each note once", async () => {
+  const { u, id } = await setup();
+  for (let i = 0; i < 6; i += 1) await createNote(u, tagged(`P${i}`));
+  const c = await collections.createCollection(u, everything());
+  const all = await Promise.all([1, 2, 3, 4].map(() => canvas.addCollection(u, id, c.id)));
+  assert.equal(all.reduce((n, r) => n + r.added.length, 0), 6);
+  assert.equal(await prisma.canvasCard.count({ where: { canvasId: id } }), 6);
+});
+
+test("another account's collection or board, a missing one and a bad id add nothing", async () => {
+  const x = await setup();
+  const y = await setup();
+  await createNote(x.u, tagged("Mine"));
+  await createNote(y.u, tagged("Theirs"));
+  const mine = await collections.createCollection(x.u, everything());
+  const theirs = await collections.createCollection(y.u, everything());
+  await refuses(canvas.addCollection(x.u, x.id, theirs.id), "RESOURCE_NOT_FOUND");
+  await refuses(canvas.addCollection(x.u, y.id, mine.id), "RESOURCE_NOT_FOUND");
+  for (const bad of [null, 7, {}, [mine.id], "", randomUUID()]) await refuses(canvas.addCollection(x.u, x.id, bad), "RESOURCE_NOT_FOUND");
+  assert.equal(await prisma.canvasCard.count({ where: { canvasId: { in: [x.id, y.id] } } }), 0);
+});
+
+test("the query that adds the cards refuses another account's board by itself", async () => {
+  const x = await setup();
+  const y = await setup();
+  assert.equal(await addNoteCards(x.u, y.id, () => [{ refId: randomUUID(), x: 0, y: 0 }]), null);
+  assert.equal(await prisma.canvasCard.count({ where: { canvasId: y.id } }), 0);
+});
+
+test("a collection whose property was removed adds nothing rather than every note", async () => {
+  const { u, id } = await setup();
+  await props.createDefinition(u, { name: "Rating", type: "number" });
+  await createNote(u, tagged("P"));
+  const c = await collections.createCollection(u, everything({ conditions: [{ property: "Rating", op: "gt", value: 3 }] }));
+  await prisma.propertyDefinition.deleteMany({ where: { userId: u } });
+  assert.equal((await canvas.addCollection(u, id, c.id)).added.length, 0);
+});
+
+test("several cards are taken off at once, only from the caller's own board, and the notes stay", async () => {
+  const x = await setup();
+  const y = await setup();
+  for (let i = 0; i < 3; i += 1) await createNote(x.u, tagged(`P${i}`));
+  const c = await collections.createCollection(x.u, everything());
+  await canvas.addCard(x.u, x.id, { kind: "text", text: "keep me" });
+  const r = await canvas.addCollection(x.u, x.id, c.id);
+  const foreign = (await canvas.addCard(y.u, y.id, { kind: "text", text: "theirs" })).cards[0].id;
+  await refuses(canvas.removeCards(y.u, x.id, r.added), "RESOURCE_NOT_FOUND");
+  for (const bad of [null, "x", [], [7], Array.from({ length: MAX_CARDS + 1 }, () => randomUUID())]) await refuses(canvas.removeCards(x.u, x.id, bad), "VALIDATION_ERROR");
+  const after = await canvas.removeCards(x.u, x.id, [...r.added, foreign]);
+  assert.deepEqual(after.cards.map((k) => k.title), ["keep me"]);
+  assert.equal(await prisma.canvasCard.count({ where: { id: foreign } }), 1);
+  assert.equal(await prisma.note.count({ where: { userId: x.u, deletedAt: null } }), 3);
+});
+
+test("the add panel offers the caller's own collections, filtered by what is typed", async () => {
+  const x = await setup();
+  const y = await newUser();
+  const c = await collections.createCollection(x.u, everything());
+  await collections.createCollection(x.u, everything({ name: "Recipes" }));
+  await collections.createCollection(y, everything({ name: "Papers of someone else" }));
+  assert.deepEqual((await canvas.sources(x.u, x.id, "")).collections.map((k) => k.name).sort(), ["Papers", "Recipes"]);
+  assert.deepEqual((await canvas.sources(x.u, x.id, "pap")).collections, [{ id: c.id, name: "Papers" }]);
 });

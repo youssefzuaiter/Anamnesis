@@ -17,9 +17,10 @@ async function sql(statement: string, params: unknown[] = []) {
 const me = async (): Promise<string> =>
   (await sql(`SELECT "id" FROM "User" WHERE "email" = $1`, [readFileSync("tests/e2e/.auth/email.txt", "utf8").trim()]))[0].id as string;
 
-const made = { notes: [] as string[], boards: [] as string[] };
+const made = { notes: [] as string[], boards: [] as string[], collections: [] as string[] };
 test.afterEach(async () => {
   if (made.boards.length) await sql(`DELETE FROM "Canvas" WHERE "id" = ANY($1::text[])`, [made.boards.splice(0)]);
+  if (made.collections.length) await sql(`DELETE FROM "Collection" WHERE "id" = ANY($1::text[])`, [made.collections.splice(0)]);
   if (made.notes.length) await sql(`DELETE FROM "Note" WHERE "id" = ANY($1::text[])`, [made.notes.splice(0)]);
 });
 
@@ -204,4 +205,122 @@ test("on a phone the details panel appears only for a selected card and the tool
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.locator("main").getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("button", { name: "Fit all cards" })).toBeVisible();
+});
+
+async function collection(name: string, tag: string) {
+  const id = randomUUID();
+  await sql(`INSERT INTO "Collection" ("id","userId","name","view","tag","conditions","columns","updatedAt") VALUES ($1,$2,$3,'table',$4,'[]','{}',now())`, [id, await me(), name, tag]);
+  made.collections.push(id);
+  return id;
+}
+
+test("every note in a collection is added as a card, and one Undo takes them all off again", async ({ page }) => {
+  const tag = `t${randomUUID().slice(0, 6)}`;
+  for (const title of ["Attention", "Adam", "Dropout"]) {
+    const id = await note(`${title} ${tag}`);
+    await sql(`UPDATE "Note" SET "tags" = ARRAY[$2] WHERE "id" = $1`, [id, tag]);
+  }
+  await collection(`Papers ${tag}`, tag);
+  const id = await board(`Map ${tag}`);
+  await sql(`INSERT INTO "CanvasCard" ("id","userId","canvasId","kind","text","x","y") VALUES ($1,$2,$3,'text','here first',24,24)`, [randomUUID(), await me(), id]);
+  await page.goto(`/canvas/${id}`);
+  await openAdd(page);
+  await page.getByRole("button", { name: `Add every note in Papers ${tag}` }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Added 3 notes" })).toBeVisible();
+  const cards = page.getByRole("region", { name: "Board" }).getByRole("button", { name: /^Move / });
+  await expect(cards).toHaveCount(4);
+  // Everything fits, so nothing already on the board is scrolled out of sight.
+  await page.waitForTimeout(200);
+  expect(await page.getByRole("region", { name: "Board" }).evaluate((el) => el.scrollTop)).toBe(0);
+  await page.reload();
+  await expect(cards).toHaveCount(4);
+
+  await openAdd(page);
+  await page.getByRole("button", { name: `Add every note in Papers ${tag}` }).click();
+  await expect(page.locator("main")).toContainText("is already on the board");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
+
+  await sql(`DELETE FROM "CanvasCard" WHERE "canvasId" = $1`, [id]);
+  await page.reload();
+  await openAdd(page);
+  await page.getByRole("button", { name: `Add every note in Papers ${tag}` }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator("main")).toContainText("Took 3 cards off the board again");
+  await expect(cards).toHaveCount(0);
+  expect((await sql(`SELECT count(*)::int AS n FROM "Note" WHERE $1 = ANY("tags")`, [tag]))[0].n).toBe(3);
+});
+
+test("the board downloads as a PNG with its cards on it, and nothing is sent to do it", async ({ page }) => {
+  const id = await board("Exam: map");
+  await page.goto(`/canvas/${id}`);
+  await expect(page.getByRole("button", { name: "Download image" })).toBeDisabled();
+  await sql(`INSERT INTO "CanvasCard" ("id","userId","canvasId","kind","text","x","y") VALUES ($1,$3,$4,'text','one',100,100), ($2,$3,$4,'text','two',500,400)`, [randomUUID(), randomUUID(), await me(), id]);
+  await page.reload();
+  const posts: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && posts.push(r.url()));
+  const waiting = page.waitForEvent("download");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Download image" }).click();
+    await expect(page.locator("main")).toContainText("Saved the board as", { timeout: 3000 });
+  }).toPass();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("Exam map.png");
+  const bytes = readFileSync(await file.path());
+  expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+  // Two cards from (100,100) to (720,516), 32 px around them, at double size.
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1368, 960]);
+  expect(posts).toEqual([]);
+  const seen = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const at = (x: number, y: number) => "#" + Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3), (v) => v.toString(16).padStart(2, "0")).join("");
+    const css = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    return { card: at(480, 280), back: at(1300, 40), amber: css("--tone-amber-bg"), page: css("--surface-subtle") };
+  }, bytes.toString("base64"));
+  expect(seen.card).toBe(seen.amber);
+  expect(seen.back).toBe(seen.page);
+});
+
+test("a picture on the board is drawn in the image, and one that cannot be loaded is said so", async ({ page }) => {
+  const noteId = await note(`Pictures ${randomUUID().slice(0, 6)}`);
+  const picture = randomUUID();
+  await sql(`INSERT INTO "Attachment" ("id","userId","noteId","filename","mimeType","byteSize","storageKey") VALUES ($1,$2,$3,'red.svg','image/png',10,$4)`, [picture, await me(), noteId, randomUUID()]);
+  const id = await board("Pictures");
+  await sql(`INSERT INTO "CanvasCard" ("id","userId","canvasId","kind","refId","x","y") VALUES ($1,$2,$3,'image',$4,100,100)`, [randomUUID(), await me(), id, picture]);
+  let works = true;
+  await page.route(`**/api/attachments/${picture}*`, (r) =>
+    works ? r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#ff0000"/></svg>' }) : r.fulfill({ status: 404 }),
+  );
+  await page.goto(`/canvas/${id}`);
+  const middle = async () => {
+    const waiting = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download image" }).click();
+    const b64 = readFileSync(await (await waiting).path()).toString("base64");
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(284, 216, 1, 1).data.slice(0, 3));
+    }, b64);
+  };
+  await expect(page.getByRole("button", { name: "Download image" })).toBeEnabled();
+  await page.waitForLoadState("networkidle");
+  expect(await middle()).toEqual([255, 0, 0]);
+  await expect(page.locator("main")).not.toContainText("could not be loaded");
+  works = false;
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  expect(await middle()).not.toEqual([255, 0, 0]);
+  await expect(page.locator("main")).toContainText("1 picture could not be loaded and is left blank");
 });

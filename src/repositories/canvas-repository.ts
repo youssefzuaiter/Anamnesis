@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { CanvasModel as Canvas, CanvasCardModel as CanvasCard, CanvasLineModel as CanvasLine } from "@/generated/prisma/models";
@@ -84,6 +85,27 @@ export function createCardsWithLines(
       await tx.canvasLine.create({ data: { userId, canvasId, fromId, toId, label } });
     }
   });
+}
+
+/**
+ * Adds note cards chosen by `plan` from the cards on the board now. The board's row is locked while it is read and written, so the same
+ * notes asked for twice at once are added once. Null when the board is not the caller's; whatever `plan` throws adds nothing.
+ */
+export function addNoteCards(userId: string, canvasId: string, plan: (cards: CanvasCard[]) => { refId: string; x: number; y: number }[]): Promise<string[] | null> {
+  return prisma.$transaction(async (tx) => {
+    const own = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Canvas" WHERE "id" = ${canvasId} AND "userId" = ${userId} FOR UPDATE`;
+    if (own.length === 0) return null;
+    const cards = plan(await tx.canvasCard.findMany({ where: { userId, canvasId } }));
+    const now = Date.now();
+    // A millisecond apart, so the list view keeps the collection's order.
+    const rows = cards.map((c, i) => ({ id: randomUUID(), userId, canvasId, kind: "note", refId: c.refId, x: c.x, y: c.y, createdAt: new Date(now + i) }));
+    if (rows.length > 0) await tx.canvasCard.createMany({ data: rows });
+    return rows.map((r) => r.id);
+  });
+}
+
+export async function deleteCards(userId: string, canvasId: string, ids: string[]): Promise<number> {
+  return (await prisma.canvasCard.deleteMany({ where: { id: { in: ids }, canvasId, userId } })).count;
 }
 
 // --- what a card points at: every read is the caller's own ---------------------------------------------------------
