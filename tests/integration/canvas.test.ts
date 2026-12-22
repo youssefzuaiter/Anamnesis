@@ -62,6 +62,7 @@ test("another account's board is the same answer as a missing one, for every act
     () => canvas.addCard(a.u, b.id, { kind: "text", text: "hi" }),
     () => canvas.moveCard(a.u, b.id, cardId, 5, 5),
     () => canvas.setGroup(a.u, b.id, cardId, "exam"),
+    () => canvas.setColor(a.u, b.id, cardId, "red"),
     () => canvas.setText(a.u, b.id, other, "x"),
     () => canvas.removeCard(a.u, b.id, cardId),
     () => canvas.addLine(a.u, b.id, cardId, other),
@@ -229,6 +230,7 @@ test("a card cannot be moved through a different board of the same account", asy
   await refuses(canvas.moveCard(u, other.id, v.cards[0].id, 5, 5), "RESOURCE_NOT_FOUND");
   await refuses(canvas.removeCard(u, other.id, v.cards[0].id), "RESOURCE_NOT_FOUND");
   await refuses(canvas.setGroup(u, other.id, v.cards[0].id, "exam"), "RESOURCE_NOT_FOUND");
+  await refuses(canvas.setColor(u, other.id, v.cards[0].id, "red"), "RESOURCE_NOT_FOUND");
 });
 
 test("a group is one of three words or none", async () => {
@@ -237,6 +239,17 @@ test("a group is one of three words or none", async () => {
   assert.equal((await canvas.setGroup(u, id, card, "exam")).cards[0].group, "exam");
   assert.equal((await canvas.setGroup(u, id, card, "none")).cards[0].group, null);
   for (const bad of ["red", "Exam", 5, {}, "__proto__"]) await refuses(canvas.setGroup(u, id, card, bad), "VALIDATION_ERROR");
+});
+
+test("a card's colour is one of six names or none, and is shown with the card", async () => {
+  const { u, id } = await setup();
+  const card = (await canvas.addCard(u, id, { kind: "text", text: "c" })).cards[0].id;
+  assert.equal((await canvas.getCanvas(u, id)).cards[0].color, null);
+  assert.equal((await canvas.setColor(u, id, card, "plum")).cards[0].color, "plum");
+  assert.equal((await canvas.setColor(u, id, card, "none")).cards[0].color, null);
+  assert.equal((await canvas.setColor(u, id, card, null)).cards[0].color, null);
+  for (const bad of ["pink", "Plum", "", 5, {}, "__proto__", "gray "]) await refuses(canvas.setColor(u, id, card, bad), "VALIDATION_ERROR");
+  assert.equal((await canvas.getCanvas(u, id)).cards[0].color, null, "a refusal changes nothing");
 });
 
 test("only a text card's words can be edited, and they are checked like a new text card", async () => {

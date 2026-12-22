@@ -67,7 +67,7 @@ export function VaultSyncCard({ linked, preview, run, stop }: {
   }
 
   return (
-    <section aria-label="Folder sync" className="rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Folder sync" className="rounded-xl border border-border-subtle bg-surface p-4 shadow-card">
       <h2 className="text-sm font-semibold text-text">Folder sync (Obsidian)</h2>
       <p className="mt-1 text-xs text-text-muted">
         Keeps a folder of Markdown files in step with your notes. <strong>Preview</strong> shows what would change and writes nothing; <strong>Sync now</strong> does exactly that.

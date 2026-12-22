@@ -1,3 +1,4 @@
+import { checkTone, type Tone } from "@/lib/palette";
 import "server-only";
 import { AppError } from "@/lib/api-response";
 import {
@@ -72,7 +73,7 @@ async function view(userId: string, canvasId: string, name: string): Promise<Can
   const imageBy = new Map(images.map((i) => [i.id, i]));
   const out: CardView[] = cards.map((c) => {
     const kind = c.kind as CardKind;
-    const base = { id: c.id, kind, x: c.x, y: c.y, w: CARD_W, h: cardHeight(kind), group: c.group as Group | null, excerpt: null as string | null, state: "ok" as CardView["state"], href: null as string | null, done: false, due: null as string | null, imageUrl: null as string | null };
+    const base = { id: c.id, kind, x: c.x, y: c.y, w: CARD_W, h: cardHeight(kind), group: c.group as Group | null, color: c.color as Tone | null, excerpt: null as string | null, state: "ok" as CardView["state"], href: null as string | null, done: false, due: null as string | null, imageUrl: null as string | null };
     if (kind === "text") return { ...base, title: c.text ?? "" };
     if (kind === "note") {
       const n = c.refId ? noteBy.get(c.refId) : undefined;
@@ -131,6 +132,14 @@ export async function setGroup(userId: string, rawCanvasId: unknown, rawCardId: 
   const group = checkGroup(rawGroup);
   if (!group.ok) throw invalid(group.message);
   if (!(await repo.setCardGroup(userId, canvas.id, idOf(rawCardId, CARD_NOT_FOUND), group.value))) throw CARD_NOT_FOUND();
+  return view(userId, canvas.id, canvas.name);
+}
+
+export async function setColor(userId: string, rawCanvasId: unknown, rawCardId: unknown, rawColor: unknown): Promise<CanvasView> {
+  const canvas = await open(userId, rawCanvasId);
+  const color = checkTone(rawColor);
+  if (!color.ok) throw invalid(color.message);
+  if (!(await repo.setCardColor(userId, canvas.id, idOf(rawCardId, CARD_NOT_FOUND), color.value))) throw CARD_NOT_FOUND();
   return view(userId, canvas.id, canvas.name);
 }
 

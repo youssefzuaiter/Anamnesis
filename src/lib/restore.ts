@@ -201,6 +201,7 @@ export const rowSchemas = {
     refId,
     text: z.string().max(2000).nullish().catch(null),
     group: z.string().max(20).nullish().catch(null),
+    color: z.string().max(20).nullish().catch(null),
     x: z.number().catch(0),
     y: z.number().catch(0),
   }),

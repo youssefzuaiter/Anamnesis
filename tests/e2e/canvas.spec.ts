@@ -155,3 +155,53 @@ test("on a 375px phone the board page does not overflow, light and dark", async 
     }
   }
 });
+
+test("a card has the colour of its kind until one is picked, and the pick is saved", async ({ page }) => {
+  const tag = randomUUID().slice(0, 6);
+  const id = await board(`Colour ${tag}`);
+  const card = randomUUID();
+  await sql(`INSERT INTO "CanvasCard" ("id","canvasId","userId","kind","text","x","y") VALUES ($1,$2,$3,'text',$4,24,24)`, [card, id, await me(), `shade ${tag}`]);
+  await page.goto(`/canvas/${id}`);
+  const box = page.locator("div.absolute.overflow-hidden", { hasText: `shade ${tag}` }).first();
+  await expect(box).toBeVisible();
+  const amber = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--tone-amber-bg").trim());
+  await expect(async () => {
+    const bg = await box.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+  }).toPass();
+  expect(amber).not.toBe("");
+  await expect(box).toContainText("Text");
+
+  await expect(async () => {
+    await page.getByRole("button", { name: `shade ${tag}` }).first().click();
+    await page.getByRole("group", { name: "Card colour" }).getByRole("button", { name: "Plum" }).click({ timeout: 1500 });
+  }).toPass();
+  await expect(async () => {
+    expect((await sql(`SELECT "color" FROM "CanvasCard" WHERE "id" = $1`, [card]))[0].color).toBe("plum");
+  }).toPass();
+  await page.reload();
+  await page.getByRole("button", { name: `shade ${tag}` }).first().click();
+  await expect(page.getByRole("group", { name: "Card colour" }).getByRole("button", { name: "Plum" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Card colour" }).getByRole("button", { name: "By kind" }).click();
+  await expect(async () => {
+    expect((await sql(`SELECT "color" FROM "CanvasCard" WHERE "id" = $1`, [card]))[0].color).toBeNull();
+  }).toPass();
+});
+
+test("on a phone the details panel appears only for a selected card and the toolbar folds into More", async ({ page }) => {
+  const tag = randomUUID().slice(0, 6);
+  const id = await board(`Sheet ${tag}`);
+  await sql(`INSERT INTO "CanvasCard" ("id","canvasId","userId","kind","text","x","y") VALUES ($1,$2,$3,'text',$4,24,24)`, [randomUUID(), id, await me(), `pick ${tag}`]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/canvas/${id}`);
+  await expect(page.locator("main").getByRole("button", { name: "More" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fit all cards" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Nothing selected" })).toBeHidden();
+  await expect(async () => {
+    await page.getByRole("button", { name: `pick ${tag}` }).first().click();
+    await expect(page.getByRole("group", { name: "Card colour" })).toBeVisible({ timeout: 1500 });
+  }).toPass();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.locator("main").getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("button", { name: "Fit all cards" })).toBeVisible();
+});

@@ -54,6 +54,14 @@
   --ok-soft: #e1f4ea;
 
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px rgb(16 24 40 / 0.06);
+
+  /* Six tones for telling things apart (select options, canvas cards). Text on a fill is 5.4:1 or more, an edge on the page 3:1 or more. */
+  --tone-gray-bg: #eef0f4; --tone-gray-ink: #2f3846; --tone-gray-edge: #6b7689;
+  --tone-teal-bg: #e7f1f0; --tone-teal-ink: #0c615a; --tone-teal-edge: #0f766e;
+  --tone-blue-bg: #e6eefb; --tone-blue-ink: #1d4ba8; --tone-blue-edge: #2f6bd6;
+  --tone-amber-bg: #fdf0da; --tone-amber-ink: #7a3410; --tone-amber-edge: #c27a12;
+  --tone-red-bg: #fde8e6; --tone-red-ink: #9b1c12; --tone-red-edge: #d4483b;
+  --tone-plum-bg: #f6e9f4; --tone-plum-ink: #7a2e74; --tone-plum-edge: #a8479f;
 }
 
 :root[data-theme="dark"] {
@@ -89,6 +97,13 @@
   --ok-soft: #12301f;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.28);
+
+  --tone-gray-bg: #232b36; --tone-gray-ink: #d3dae6; --tone-gray-edge: #6b7789;
+  --tone-teal-bg: #1d3436; --tone-teal-ink: #9fd0cc; --tone-teal-edge: #6aaaa5;
+  --tone-blue-bg: #1b2a45; --tone-blue-ink: #a9c6ff; --tone-blue-edge: #6f9bef;
+  --tone-amber-bg: #3a2c0c; --tone-amber-ink: #f5c46a; --tone-amber-edge: #c99a3a;
+  --tone-red-bg: #3b1a18; --tone-red-ink: #ffb1a9; --tone-red-edge: #d9695d;
+  --tone-plum-bg: #35203a; --tone-plum-ink: #e6b3e0; --tone-plum-edge: #c47bbb;
 }
 
 @theme inline {

@@ -40,6 +40,10 @@ export const createCard = (userId: string, canvasId: string, data: NewCard): Pro
 export async function moveCard(userId: string, canvasId: string, id: string, x: number, y: number): Promise<boolean> {
   return (await prisma.canvasCard.updateMany({ where: { id, canvasId, userId }, data: { x, y } })).count === 1;
 }
+export async function setCardColor(userId: string, canvasId: string, id: string, color: string | null): Promise<boolean> {
+  return (await prisma.canvasCard.updateMany({ where: { id, canvasId, userId }, data: { color } })).count === 1;
+}
+
 export async function setCardGroup(userId: string, canvasId: string, id: string, group: string | null): Promise<boolean> {
   return (await prisma.canvasCard.updateMany({ where: { id, canvasId, userId }, data: { group } })).count === 1;
 }

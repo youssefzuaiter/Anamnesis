@@ -440,7 +440,7 @@ test("canvas boards come back with their note cards, text cards and lines; a car
       { id: "c2", name: "already HERE" },
     ],
     canvasCards: [
-      { id: "k1", canvasId: "c1", kind: "note", refId: "n1", x: 300, y: 200, group: "exam" },
+      { id: "k1", canvasId: "c1", kind: "note", refId: "n1", x: 300, y: 200, group: "exam", color: "plum" },
       { id: "k2", canvasId: "c1", kind: "text", text: "ask about the proof", x: 40, y: 40 },
       { id: "k3", canvasId: "c1", kind: "note", refId: "gone", x: 10, y: 10 },
       { id: "k4", canvasId: "c1", kind: "image", refId: "img", x: 10, y: 10 },
@@ -464,7 +464,7 @@ test("canvas boards come back with their note cards, text cards and lines; a car
   assert.equal(board.cards.length, 2);
   const noteCard = board.cards.find((c) => c.kind === "note")!;
   assert.equal(noteCard.refId, (await prisma.note.findFirstOrThrow({ where: { userId: b, title: "Backprop" } })).id, "the card points at the restored note, not the old id");
-  assert.deepEqual([noteCard.x, noteCard.y, noteCard.group], [300, 200, "exam"]);
+  assert.deepEqual([noteCard.x, noteCard.y, noteCard.group, noteCard.color], [300, 200, "exam", "plum"]);
   assert.equal(board.lines.length, 1);
   assert.equal(board.lines[0].label, "needs");
   const again = await restore(b, file, true);

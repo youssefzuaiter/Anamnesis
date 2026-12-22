@@ -4,6 +4,8 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addPropertyAction, addPropertyOptionAction, removePropertyAction, setNotePropertyAction } from "@/actions/note-properties";
 import { MAX_NAME, MAX_PROPERTY_DEFINITIONS, PROPERTY_TYPES, type PropertyType, type PropertyValue } from "@/lib/note-properties";
+import { TonePill } from "@/components/tone-pill";
+import { dueTone, optionTone } from "@/lib/palette";
 import type { ApiResponse } from "@/lib/api-response";
 
 type Definition = { id: string; name: string; type: PropertyType; options: string[] };
@@ -151,6 +153,14 @@ function PropertyRow({
       </label>
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
         {editor}
+        {def.type === "select" && typeof value === "string" && optionTone(def.options, value) && (
+          <TonePill tone={optionTone(def.options, value)!}>{value}</TonePill>
+        )}
+        {def.type === "date" && typeof value === "string" && dueTone(value, new Date().toLocaleDateString("en-CA")) !== "none" && (
+          <span suppressHydrationWarning>
+            <TonePill tone={dueTone(value, new Date().toLocaleDateString("en-CA")) === "over" ? "red" : "amber"}>{dueTone(value, new Date().toLocaleDateString("en-CA")) === "over" ? "Overdue" : "Soon"}</TonePill>
+          </span>
+        )}
         {def.type === "link" && typeof value === "string" && (
           <a href={value} target="_blank" rel="noopener noreferrer" className="shrink-0 text-sm font-semibold text-accent-ink underline">
             Open<span className="sr-only"> {def.name}</span>
