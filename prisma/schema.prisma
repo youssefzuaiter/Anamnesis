@@ -47,6 +47,9 @@ model User {
   passkeys            Passkey[]
   propertyDefinitions PropertyDefinition[]
   collections         Collection[]
+  canvases            Canvas[]
+  canvasCards         CanvasCard[]
+  canvasLines         CanvasLine[]
   taskChecklistItems  TaskChecklistItem[]
   goals               Goal[]
   studySessions       StudySession[]
@@ -735,4 +738,60 @@ model Collection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Canvas (ROADMAP item 65): a free-form board. A card points at a note, a task or an attachment by id (no foreign key: it is
+/// one of three tables), or holds its own short text; nothing about the thing it points at is copied.
+model Canvas {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards CanvasCard[]
+  lines CanvasLine[]
+
+  @@index([userId])
+}
+
+model CanvasCard {
+  id        String   @id @default(uuid())
+  canvasId  String
+  userId    String
+  kind      String
+  refId     String?
+  text      String?
+  group     String?
+  x         Int
+  y         Int
+  createdAt DateTime @default(now())
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canvas Canvas       @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  linesA CanvasLine[] @relation("CanvasLineFrom")
+  linesB CanvasLine[] @relation("CanvasLineTo")
+
+  @@index([canvasId])
+  @@index([userId, kind, refId])
+}
+
+/// A line between two cards of one canvas. The pair is stored in order (the smaller id first), so one pair is one row.
+model CanvasLine {
+  id        String   @id @default(uuid())
+  canvasId  String
+  userId    String
+  fromId    String
+  toId      String
+  label     String   @default("")
+  createdAt DateTime @default(now())
+
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canvas Canvas     @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  from   CanvasCard @relation("CanvasLineFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to     CanvasCard @relation("CanvasLineTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+  @@index([canvasId])
 }

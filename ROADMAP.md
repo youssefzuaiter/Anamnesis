@@ -187,6 +187,6 @@ Chosen with the owner after comparing the app with both: Obsidian's plain, linke
 - [x] **62. Collections with views** (L, demo, depends on 61). A saved filter over notes (by tag, course, project, property) shown as a table, a board grouped by a select property, a calendar by a date property, or a gallery. Like a Notion database, but over plain notes. Nothing new is stored but the saved filter and the chosen view.
 - [x] **63. Slash menu and callouts in the editor** (M, demo). A `/` menu, callouts, toggles and editable tables on top of the Markdown textarea. Markdown stays the source of truth.
 - [x] **64. Embeds and block references** (M). `![[note]]` shows one note inside another; a link can point at one paragraph. Locked notes are never embedded.
-- [ ] **65. Canvas** (L, demo). A free-form board where notes, tasks and images are cards joined by lines.
+- [x] **65. Canvas** (L, demo). A free-form board where notes, tasks and images are cards joined by lines. Cards point at the real thing (nothing copied); an image card points at an image already attached to a note. See CLAUDE.md "Canvas".
 - [ ] **66. Obsidian folder sync** (L, security). Keep a folder of Markdown files in step with the app (the export exists; this is import and watch), with a preview before anything is written.
 - [ ] **67. Notes that resurface on a schedule, and "ask this collection"** (M, model). Spaced reminders for ideas, and a scoped assistant over one collection.

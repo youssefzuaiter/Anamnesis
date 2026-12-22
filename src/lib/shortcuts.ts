@@ -10,7 +10,7 @@ export type GoToShortcut = { key: string; href: string; label: string };
 
 /**
  * Pressed after `g`. A key is the first letter of its destination where that is
- * free; `o` (Collections), `u` (Courses), `d` (Cards, a deck), `b` (References, a bibliography), `x` (Trash), `h` (Today, home) and
+ * free; `o` (Collections), `v` (Canvas, a board you can see), `u` (Courses), `d` (Cards, a deck), `b` (References, a bibliography), `x` (Trash), `h` (Today, home) and
  * `i` (Assistant) are compromises. The labels equal the sidebar's, which a unit
  * test checks, so a new sidebar item cannot be added without a key.
  */
@@ -18,6 +18,7 @@ export const GO_TO_SHORTCUTS: readonly GoToShortcut[] = [
   { key: "h", href: "/", label: "Today" },
   { key: "n", href: "/notes", label: "Notes" },
   { key: "o", href: "/collections", label: "Collections" },
+  { key: "v", href: "/canvas", label: "Canvas" },
   { key: "s", href: "/search", label: "Search" },
   { key: "t", href: "/tasks", label: "Tasks" },
   { key: "c", href: "/calendar", label: "Calendar" },
