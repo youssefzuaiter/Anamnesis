@@ -282,3 +282,40 @@ test("the caller's own scope is not refused (Ollama is off in this tier, so it f
     assert.ok(!(error instanceof AppError && error.code === "RESOURCE_NOT_FOUND"), "an own course was refused");
   }
 });
+
+// Collections (ROADMAP item 67) ------------------------------------------------
+
+test("a collection scope searches exactly the notes the collection matches now, and nothing of anyone else's", async () => {
+  const me = await newUser();
+  const other = await newUser();
+  const mk = (userId: string, title: string, tags: string[], extra: Record<string, unknown> = {}) =>
+    prisma.note.create({ data: { userId, title, content: "x", tags, ...extra } });
+  const inside = await mk(me.id, "Inside", ["paper"]);
+  const outside = await mk(me.id, "Outside", ["other"]);
+  const trashed = await mk(me.id, "Trashed", ["paper"], { deletedAt: new Date() });
+  const locked = await mk(me.id, "Locked", ["paper"], { locked: true });
+  await mk(other.id, "Theirs", ["paper"]);
+  const coll = await prisma.collection.create({ data: { userId: me.id, name: "Papers", view: "table", tag: "paper", conditions: [] } });
+
+  const resolved = await resolveScope(me.id, { kind: "collection", id: coll.id });
+  assert.equal(resolved.label, "Papers");
+  assert.deepEqual(sorted(resolved.within.note), [inside.id]);
+  assert.ok(![outside.id, trashed.id, locked.id].some((id) => resolved.within.note?.includes(id)));
+
+  // Membership is worked out at the time of the question.
+  const later = await mk(me.id, "Later", ["paper"]);
+  assert.deepEqual(sorted((await resolveScope(me.id, { kind: "collection", id: coll.id })).within.note), sorted([inside.id, later.id]));
+
+  // Another account's collection, a note id of the right shape and a missing one are one refusal.
+  await assert.rejects(resolveScope(other.id, { kind: "collection", id: coll.id }), refusedAs("RESOURCE_NOT_FOUND"));
+  await assert.rejects(resolveScope(me.id, { kind: "collection", id: inside.id }), refusedAs("RESOURCE_NOT_FOUND"));
+  await assert.rejects(resolveScope(me.id, { kind: "collection", id: randomUUID() }), refusedAs("RESOURCE_NOT_FOUND"));
+});
+
+test("a collection that matches nothing searches nothing, instead of everything", async () => {
+  const me = await newUser();
+  const coll = await prisma.collection.create({ data: { userId: me.id, name: "Empty", view: "table", tag: "none-here", conditions: [] } });
+  const resolved = await resolveScope(me.id, { kind: "collection", id: coll.id });
+  assert.deepEqual(resolved.within, { note: [] });
+  assert.deepEqual(await searchWorkspaceVectors(me.id, new Array(768).fill(0.1), 5, undefined, resolved.within), []);
+});

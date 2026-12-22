@@ -1,3 +1,5 @@
+import { ResurfaceButton } from "@/components/resurface-button";
+import { resurfaceStatus } from "@/services/note-resurface-service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/session";
@@ -80,6 +82,8 @@ async function passkeyRows(userId: string, noteId: string) {
   return all.map((p) => ({ id: p.id, name: p.name, credentialId: p.credentialId, prfSalt: p.prfSalt, enabled: on.has(p.id) }));
 }
 
+const whenFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
 export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const userId = await requireUserId();
   const { id } = await params;
@@ -107,7 +111,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const todoTitles = await proposeTodoTasks(userId, note.id);
 
   const cited = citedKeys(note.content);
-  const [projects, courses, outgoing, backlinks, titles, focusSwitches, cards, attachments, references, propertyView] =
+  const [projects, courses, outgoing, backlinks, titles, focusSwitches, cards, attachments, references, propertyView, resurface] =
     await Promise.all([
       listProjectOptions(userId),
       listCourseOptions(userId),
@@ -119,6 +123,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       listAttachments(userId, note.id),
       referencesByKeys(userId, cited),
       noteProperties(userId, note.id),
+      resurfaceStatus(userId, note.id),
     ]);
   const [targets, embeds, related, suggestions, mentions] = await Promise.all([
     resolveLinkTargets(userId, titles),
@@ -175,6 +180,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
             }
           />
           <CardMaker noteId={note.id} />
+          <ResurfaceButton noteId={note.id} on={resurface.on} when={resurface.nextAt ? whenFormat.format(resurface.nextAt) : null} />
           <span className="ml-auto">
             <NoteMoreMenu>
               <Link href={scopeHref({ kind: "note", id: note.id })} className={MENU_ITEM}>

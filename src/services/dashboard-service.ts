@@ -11,6 +11,7 @@ import * as courseRepository from "@/repositories/course-repository";
 import * as flashcardRepository from "@/repositories/flashcard-repository";
 import { bucketOf } from "@/services/task-service";
 import { findTodayNote } from "@/services/daily-service";
+import { dueNotes } from "@/services/note-resurface-service";
 import { pickRevisit, REVISIT_AFTER_DAYS, type Revisit } from "@/lib/note-revisit";
 import type { NoteSummary } from "@/repositories/note-repository";
 import type { ProjectSummary } from "@/repositories/project-repository";
@@ -48,6 +49,8 @@ export type Dashboard = {
   todayNote: { id: string; updatedAt: Date } | null;
   /** One older note to come back to (ROADMAP item 32), or null. */
   revisit: Revisit | null;
+  /** Notes the person asked to be shown again whose day has come (ROADMAP item 67). */
+  resurfaced: { shown: { noteId: string; title: string; locked: boolean; step: number }[]; more: number };
   /** "School" or "Work" per item id, only when the account keeps both areas; items in neither area are absent. */
   areaLabels: Record<string, string>;
 };
@@ -92,6 +95,7 @@ export async function getDashboard(
     indexedChunks,
     todayNote,
     revisit,
+    resurfaced,
   ] = await Promise.all([
     taskRepository.listTasks(userId),
     eventRepository.listEventsInRange(userId, startOfToday, endOfToday),
@@ -105,6 +109,7 @@ export async function getDashboard(
     prisma.workspaceEmbedding.count({ where: { userId } }),
     findTodayNote(userId, now),
     getRevisit(userId, now),
+    dueNotes(userId, now),
   ]);
 
   // Study things are left out when School is off or Today is looked at as Work; nothing is changed, only not shown.
@@ -167,5 +172,6 @@ export async function getDashboard(
     indexedChunks,
     todayNote,
     revisit,
+    resurfaced,
   };
 }
