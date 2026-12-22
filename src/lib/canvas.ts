@@ -107,6 +107,21 @@ export function nextSlot(existing: readonly { x: number; y: number }[]): { x: nu
   return { x: MARGIN + (n % COLS) * SLOT_X, y: MARGIN + Math.floor(n / COLS) * SLOT_Y };
 }
 
+/** Free places for several new cards at once: one block, about as wide as it is tall, below the lowest card; single free places if it does not fit there. */
+export function blockSlots(existing: readonly { x: number; y: number }[], count: number): { x: number; y: number }[] {
+  if (count <= 0) return [];
+  const top = existing.length === 0 ? MARGIN : Math.max(...existing.map((p) => p.y)) + SLOT_Y;
+  const free = Math.floor((MAX_Y - 160 - top) / SLOT_Y) + 1;
+  const cols = Math.max(Math.min(COLS, Math.max(3, Math.ceil(Math.sqrt(count)))), free > 0 ? Math.ceil(count / free) : COLS + 1);
+  if (cols <= COLS) return Array.from({ length: count }, (_, i) => ({ x: MARGIN + (i % cols) * SLOT_X, y: top + Math.floor(i / cols) * SLOT_Y }));
+  const taken = existing.map((p) => ({ x: p.x, y: p.y }));
+  return Array.from({ length: count }, () => {
+    const slot = nextSlot(taken);
+    taken.push(slot);
+    return slot;
+  });
+}
+
 export type Box = { x: number; y: number; w: number; h: number };
 
 /** The line between the centres of two cards, as a start, a length and an angle in degrees, and its midpoint (where its label sits). */
@@ -174,5 +189,24 @@ export type CanvasView = { id: string; name: string; cards: CardView[]; lines: L
 export type SourceNote = { id: string; title: string; locked: boolean };
 export type SourceTask = { id: string; title: string; due: string | null };
 export type SourceImage = { id: string; filename: string; noteTitle: string };
-export type Sources = { notes: SourceNote[]; tasks: SourceTask[]; images: SourceImage[] };
+export type SourceCollection = { id: string; name: string };
+export type Sources = { notes: SourceNote[]; tasks: SourceTask[]; images: SourceImage[]; collections: SourceCollection[] };
+/** What adding a collection did: the new cards' ids, how many of its notes were on the board already, and how many did not fit. */
+export type CollectionAdded = { board: CanvasView; name: string; added: string[]; already: number; left: number };
 export type LinkedNote = { id: string; title: string };
+
+// --- words on a card, shared by the page and the picture of it ---------------------------------------------------------------
+
+export const KIND_WORD = { note: "Note", task: "Task", image: "Image", text: "Text" } as const;
+export const GROUP_WORD: Record<Group, string> = { exam: "Exam", reading: "Reading", later: "Later" };
+
+export function kindWord(c: CardView): string {
+  const base = c.kind === "note" && c.state === "locked" ? "Note · locked" : KIND_WORD[c.kind];
+  return c.group ? `${base} · ${GROUP_WORD[c.group]}` : base;
+}
+
+export function dueWord(due: string | null): string {
+  if (!due) return "No date";
+  const d = new Date(`${due}T00:00:00Z`);
+  return `Due ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
+}

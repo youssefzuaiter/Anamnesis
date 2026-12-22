@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/session";
 import { type ApiResponse, ok, toApiResponse } from "@/lib/api-response";
-import type { CanvasView, LinkedNote, Sources } from "@/lib/canvas";
+import type { CanvasView, CollectionAdded, LinkedNote, Sources } from "@/lib/canvas";
 import * as service from "@/services/canvas-service";
 
 /**
@@ -69,4 +69,10 @@ export async function linkedNotesAction(canvasId: unknown, cardId: unknown): Pro
 }
 export async function addLinkedNotesAction(canvasId: unknown, cardId: unknown): Promise<ApiResponse<CanvasView>> {
   return run((u) => service.addLinkedNotes(u, canvasId, cardId), true);
+}
+export async function addCollectionAction(canvasId: unknown, collectionId: unknown): Promise<ApiResponse<CollectionAdded>> {
+  return run((u) => service.addCollection(u, canvasId, collectionId), true);
+}
+export async function removeCardsAction(canvasId: unknown, cardIds: unknown): Promise<ApiResponse<CanvasView>> {
+  return run((u) => service.removeCards(u, canvasId, cardIds), true);
 }

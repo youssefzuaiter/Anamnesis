@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
   addCardAction,
+  addCollectionAction,
   addLineAction,
   addLinkedNotesAction,
   deleteCanvasAction,
   linkedNotesAction,
   moveCardAction,
   removeCardAction,
+  removeCardsAction,
   removeLineAction,
   renameCanvasAction,
   setColorAction,
@@ -22,6 +24,9 @@ import {
 import type { ApiResponse } from "@/lib/api-response";
 import {
   GROUPS,
+  GROUP_WORD,
+  KIND_WORD,
+  MAX_CARDS,
   MAX_LABEL,
   MAX_NAME,
   MAX_TEXT,
@@ -31,7 +36,9 @@ import {
   MIN_ZOOM,
   cardMatches,
   checkPoint,
+  dueWord,
   fitZoom,
+  kindWord,
   lineSegment,
   type CanvasView,
   type CardView,
@@ -39,22 +46,16 @@ import {
   type LinkedNote,
   type Sources,
 } from "@/lib/canvas";
+import { imageFilename } from "@/lib/canvas-image";
+import { drawBoard, saveBlob } from "@/components/canvas-image-draw";
 import { TONES, kindTone, toneVars, type Tone } from "@/lib/palette";
 
-const KIND_WORD = { note: "Note", task: "Task", image: "Image", text: "Text" } as const;
-const GROUP_WORD: Record<Group, string> = { exam: "Exam", reading: "Reading", later: "Later" };
 const TONE_WORD: Record<Tone, string> = { gray: "Gray", teal: "Teal", blue: "Blue", amber: "Amber", red: "Red", plum: "Plum" };
 
 const button = "inline-flex min-h-11 items-center justify-center rounded-lg px-3.5 text-sm font-semibold sm:min-h-9";
 const quiet = `${button} border border-border-strong bg-surface text-text hover:bg-surface-subtle disabled:opacity-50`;
 const primary = `${button} border border-accent bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-50`;
 const field = "min-h-11 min-w-0 rounded-lg border border-border-strong bg-surface px-3 text-sm text-text sm:min-h-9";
-
-function dueWord(due: string | null): string {
-  if (!due) return "No date";
-  const d = new Date(`${due}T00:00:00Z`);
-  return `Due ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
-}
 
 type Drag = { id: string; sx: number; sy: number; ox: number; oy: number; zoom: number };
 type Removed = { card: CardView; lines: { other: string; label: string }[] };
@@ -73,6 +74,9 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState<Removed | null>(null);
+  /** The cards the last "add a collection" made, while it can still be undone. */
+  const [justAdded, setJustAdded] = useState<string[]>([]);
+  const [drawing, setDrawing] = useState(false);
   const [sources, setSources] = useState<Sources | null>(null);
   const [sourceQuery, setSourceQuery] = useState("");
   const [newText, setNewText] = useState("");
@@ -108,6 +112,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    setJustAdded([]);
     try {
       await work();
     } finally {
@@ -171,6 +176,62 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
       }
       setNewText("");
     });
+  }
+
+  async function addCollection(id: string) {
+    await structural(async () => {
+      const done = await call(addCollectionAction(view.id, id));
+      if (!done) return;
+      const { board, name: from, added, already, left } = done;
+      adopt(board);
+      setRemoved(null);
+      const parts = [added.length > 0 ? `Added ${added.length} ${added.length === 1 ? "note" : "notes"} from “${from}”.` : already > 0 ? `Every note in “${from}” is already on the board.` : `“${from}” has no notes to add.`];
+      if (added.length > 0 && already > 0) parts.push(`${already} ${already === 1 ? "was" : "were"} already on the board.`);
+      if (left > 0) parts.push(`${left} did not fit: a board can hold ${MAX_CARDS} cards.`);
+      setNotice(parts.join(" "));
+      if (added.length === 0) return;
+      setJustAdded(added);
+      setPanel("none");
+      setSel(null);
+      setLinked([]);
+      const box = region.current;
+      const height = box?.clientHeight ?? 640;
+      const z = fitZoom(board.cards, box?.clientWidth ?? 900, height);
+      setZoom(z);
+      // A board too tall to fit even at the smallest zoom is scrolled to where the new cards are.
+      const bottom = Math.max(...board.cards.map((c) => c.y + c.h)) * z;
+      const first = Math.min(...board.cards.filter((c) => added.includes(c.id)).map((c) => c.y)) * z;
+      requestAnimationFrame(() => box?.scrollTo({ left: 0, top: bottom <= height ? 0 : Math.max(0, first - 24) }));
+    });
+  }
+
+  async function undoCollection() {
+    const ids = justAdded;
+    await structural(async () => {
+      const next = await call(removeCardsAction(view.id, ids));
+      if (!next) {
+        setJustAdded(ids);
+        return;
+      }
+      adopt(next);
+      if (sel && ids.includes(sel)) setSel(null);
+      setNotice(`Took ${ids.length} ${ids.length === 1 ? "card" : "cards"} off the board again.`);
+    });
+  }
+
+  async function download() {
+    if (drawing) return;
+    setDrawing(true);
+    try {
+      const { blob, missing } = await drawBoard(view);
+      const file = imageFilename(view.name);
+      saveBlob(blob, file);
+      setNotice(`Saved the board as “${file}”.${missing > 0 ? ` ${missing} ${missing === 1 ? "picture" : "pictures"} could not be loaded and ${missing === 1 ? "is" : "are"} left blank.` : ""}`);
+    } catch {
+      setNotice("Could not make the image. Try again.");
+    } finally {
+      setDrawing(false);
+    }
   }
 
   // --- moving: local at once, saved when the pointer is let go or a key settles ---------------------------------------
@@ -417,6 +478,9 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
         <button type="button" onClick={fit} className={quiet}>
           Fit all cards
         </button>
+        <button type="button" onClick={() => void download()} disabled={drawing || cards.length === 0} className={quiet}>
+          {drawing ? "Drawing…" : "Download image"}
+        </button>
         <div className="flex min-w-0 flex-1 basis-44 items-center">
           <label className="sr-only" htmlFor="canvas-find">
             Find a card
@@ -516,7 +580,12 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
             {notice && (
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">
                 <span className="min-w-0 flex-1 basis-40">{notice}</span>
-                {removed && (
+                {justAdded.length > 0 && (
+                  <button type="button" onClick={() => void undoCollection()} disabled={busy} className={quiet}>
+                    Undo
+                  </button>
+                )}
+                {removed && justAdded.length === 0 && (
                   <button type="button" onClick={() => void undoRemove()} disabled={busy} className={quiet}>
                     Undo
                   </button>
@@ -534,6 +603,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
                 onNewText={setNewText}
                 busy={busy}
                 onAdd={(card, after) => void add(card, after)}
+                onAddCollection={(id) => void addCollection(id)}
               />
             ) : linking && selected ? (
               <div>
@@ -651,11 +721,6 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
   );
 }
 
-function kindWord(c: CardView): string {
-  const base = c.kind === "note" && c.state === "locked" ? "Note · locked" : KIND_WORD[c.kind];
-  return c.group ? `${base} · ${GROUP_WORD[c.group]}` : base;
-}
-
 /** What a card points at is read back from the address the server gave (`/notes/<id>`, `/tasks/<id>`, `/api/attachments/<id>`). */
 function refOf(c: CardView): string | null {
   const source = c.imageUrl ?? c.href;
@@ -739,6 +804,7 @@ function AddPanel({
   onNewText,
   busy,
   onAdd,
+  onAddCollection,
 }: {
   sources: Sources | null;
   query: string;
@@ -747,6 +813,7 @@ function AddPanel({
   onNewText: (value: string) => void;
   busy: boolean;
   onAdd: (card: unknown, after: string) => void;
+  onAddCollection: (id: string) => void;
 }) {
   const row = "mb-1.5 flex min-h-11 w-full items-center rounded-lg border border-border-subtle bg-canvas px-3 text-left text-sm font-semibold text-text hover:bg-surface-subtle disabled:opacity-50 sm:min-h-9";
   const head = "mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-text-muted";
@@ -757,7 +824,7 @@ function AddPanel({
       <label htmlFor="canvas-source" className="sr-only">
         Search your notes, tasks and images
       </label>
-      <input id="canvas-source" type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search notes, tasks, images" className={`${field} w-full`} />
+      <input id="canvas-source" type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search by name" className={`${field} w-full`} />
       {!sources && <p className="mt-3 text-sm text-text-muted">Loading…</p>}
       {sources && (
         <>
@@ -769,6 +836,17 @@ function AddPanel({
               {n.locked && <span className="ml-2 shrink-0 text-xs font-normal text-text-muted">Locked</span>}
             </button>
           ))}
+          {sources.collections.length > 0 && (
+            <>
+              <div className={head}>Every note in a collection</div>
+              {sources.collections.map((c) => (
+                <button key={c.id} type="button" disabled={busy} aria-label={`Add every note in ${c.name}`} onClick={() => onAddCollection(c.id)} className={row}>
+                  <span className="truncate">{c.name}</span>
+                  <span className="ml-auto shrink-0 pl-2 text-xs font-normal text-text-muted">Add all</span>
+                </button>
+              ))}
+            </>
+          )}
           <div className={head}>Open tasks</div>
           {sources.tasks.length === 0 && <p className="text-sm text-text-muted">None{query ? " match" : ""}.</p>}
           {sources.tasks.map((t) => (
