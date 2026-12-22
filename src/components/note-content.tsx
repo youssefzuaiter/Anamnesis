@@ -4,6 +4,8 @@ import { MarkdownAsync, type Components } from "react-markdown";
 import "katex/dist/katex.min.css"; // rehype-katex does not import its own CSS
 import { remarkPlugins, rehypePlugins } from "@/lib/markdown";
 import { wikiLinkPattern, normalizeTitle } from "@/lib/wiki-links";
+import { blockAnchor, headingAnchor, stripBlockMarker, targetHref, type LinkTarget } from "@/lib/note-places";
+import type { EmbedView } from "@/services/embed-service";
 import { NoteReferences, withCitations, type CitationContext } from "@/components/note-citations";
 
 /**
@@ -12,7 +14,7 @@ import { NoteReferences, withCitations, type CitationContext } from "@/component
  * on text nodes is what keeps a `[[link]]` inside a code fence from turning
  * into a link.
  */
-function withWikiLinks(text: string, links: Map<string, string | null>): ReactNode {
+function withWikiLinks(text: string, links: Map<string, LinkTarget | null>): ReactNode {
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let key = 0;
@@ -21,16 +23,19 @@ function withWikiLinks(text: string, links: Map<string, string | null>): ReactNo
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
+    // A `!` right before the brackets is the embed mark of a line that was not embedded
+    // (inline, over the limit, or inside an embed): the text stays a link, without it.
+    const markStart = match.index > lastIndex && text[match.index - 1] === "!" ? match.index - 1 : match.index;
+    if (markStart > lastIndex) parts.push(text.slice(lastIndex, markStart));
 
     const title = match[1].trim();
-    const id = links.get(normalizeTitle(title)) ?? null;
+    const target = links.get(normalizeTitle(title)) ?? null;
 
     parts.push(
-      id ? (
+      target ? (
         <Link
           key={`w${key++}`}
-          href={`/notes/${id}`}
+          href={targetHref(target)}
           className="text-accent-ink underline decoration-[1.5px] underline-offset-[3px] hover:decoration-2"
         >
           {title}
@@ -55,7 +60,7 @@ function withWikiLinks(text: string, links: Map<string, string | null>): ReactNo
 
 function linkifyChildren(
   children: ReactNode,
-  links: Map<string, string | null>,
+  links: Map<string, LinkTarget | null>,
 ): ReactNode {
   if (typeof children === "string") return withWikiLinks(children, links);
   if (Array.isArray(children)) {
@@ -64,6 +69,75 @@ function linkifyChildren(
     ));
   }
   return children;
+}
+
+/** The plain text of some rendered children, or null when they hold anything but text. */
+function plainText(children: ReactNode): string | null {
+  if (typeof children === "string") return children;
+  if (Array.isArray(children) && children.every((child) => typeof child === "string")) return children.join("");
+  return null;
+}
+
+/** The last piece of text among the children, replaced by `text`. */
+function withLastText(children: ReactNode, text: string): ReactNode {
+  if (typeof children === "string") return text;
+  if (Array.isArray(children) && typeof children[children.length - 1] === "string") {
+    return [...children.slice(0, -1), text];
+  }
+  return children;
+}
+
+function lastText(children: ReactNode): string | null {
+  if (typeof children === "string") return children;
+  if (Array.isArray(children) && typeof children[children.length - 1] === "string") {
+    return children[children.length - 1] as string;
+  }
+  return null;
+}
+
+const EMBED_TEXT = /^!\[\[([^\[\]\n]+)\]\]$/;
+
+/** One embedded place: a framed copy of another note's text, with where it came from. */
+function EmbedBox({ view }: { view: EmbedView }) {
+  const frame = "my-1 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 font-sans";
+  if (view.status === "missing") {
+    return (
+      <div data-embed="missing" className={`${frame} text-sm text-text-muted`}>
+        No note called <span className="font-semibold">{view.label}</span>, so nothing can be shown here.
+      </div>
+    );
+  }
+  const source = (
+    <Link
+      href={view.status === "ok" ? targetHref({ id: view.noteId, place: view.place }) : `/notes/${view.noteId}`}
+      className="font-semibold text-accent-ink underline decoration-[1.5px] underline-offset-[3px]"
+    >
+      {view.title}
+    </Link>
+  );
+  if (view.status === "locked") {
+    return (
+      <div data-embed="locked" className={`${frame} text-sm text-text-muted`}>
+        {source} is locked, so it is not shown here.
+      </div>
+    );
+  }
+  if (view.status === "no-place") {
+    return (
+      <div data-embed="no-place" className={`${frame} text-sm text-text-muted`}>
+        That part of {source} was not found. It may have been renamed or removed.
+      </div>
+    );
+  }
+  return (
+    <div data-embed="ok" role="group" aria-label={`Embedded from ${view.title}`} className={frame}>
+      <p className="mb-2 text-xs font-semibold text-text-faint">From {source}</p>
+      <NoteContent content={view.markdown} links={view.links} anchors={false} />
+      {view.truncated && (
+        <p className="mt-2 text-xs text-text-muted">Only the start is shown. Open {source} for the rest.</p>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -82,11 +156,17 @@ function linkifyChildren(
 export async function NoteContent({
   content,
   links,
+  embeds,
+  anchors = true,
   citations,
 }: {
   content: string;
-  /** Normalized note title → its id, or null when nothing resolves. */
-  links: Record<string, string | null>;
+  /** Normalised text inside `[[...]]` → the note (and place) it resolves to, or null. */
+  links: Record<string, LinkTarget | null>;
+  /** The `![[...]]` lines to show as embedded text (see embed-service.ts); without it they stay links. */
+  embeds?: Record<string, EmbedView>;
+  /** Give headings and marked blocks an id so `[[Note#place]]` can scroll to them; off inside an embed. */
+  anchors?: boolean;
   /** The works this note cites (see note-citations.tsx); without it, [@key] stays text. */
   citations?: CitationContext;
 }) {
@@ -99,25 +179,50 @@ export async function NoteContent({
   }
 
   const map = new Map(Object.entries(links));
+  const headingId = (children: ReactNode) => {
+    const text = anchors ? plainText(children) : null;
+    return text === null ? undefined : headingAnchor(text);
+  };
+  // A trailing ` ^id` names its block; it is hidden from the reading view (as in Obsidian).
+  const markedBlock = (children: ReactNode): { body: ReactNode; id: string | null } => {
+    const last = lastText(children);
+    if (last === null) return { body: children, id: null };
+    const marker = stripBlockMarker(last);
+    return marker.id === null ? { body: children, id: null } : { body: withLastText(children, marker.text), id: marker.id };
+  };
   const linkify = (children: ReactNode) =>
     citations ? withCitations(children, citations, (text) => withWikiLinks(text, map)) : linkifyChildren(children, map);
 
   const components: Components = {
     h1: ({ children }) => (
-      <h2 className="mt-4 font-sans text-xl font-bold leading-snug tracking-tight text-text">
+      <h2 id={headingId(children)} className="mt-4 font-sans text-xl font-bold leading-snug tracking-tight text-text">
         {linkify(children)}
       </h2>
     ),
     h2: ({ children }) => (
-      <h3 className="mt-3 font-sans text-lg font-bold leading-snug text-text">
+      <h3 id={headingId(children)} className="mt-3 font-sans text-lg font-bold leading-snug text-text">
         {linkify(children)}
       </h3>
     ),
     h3: ({ children }) => (
-      <h4 className="mt-2 font-sans text-base font-semibold text-text">{linkify(children)}</h4>
+      <h4 id={headingId(children)} className="mt-2 font-sans text-base font-semibold text-text">
+        {linkify(children)}
+      </h4>
     ),
-    p: ({ children }) => <p>{linkify(children)}</p>,
-    li: ({ children }) => <li>{linkify(children)}</li>,
+    p: ({ children }) => {
+      const text = embeds ? plainText(children) : null;
+      const embed = text === null ? null : EMBED_TEXT.exec(text.trim());
+      const view = embed ? embeds?.[normalizeTitle(embed[1])] : undefined;
+      if (view) return <EmbedBox view={view} />;
+      const { body, id } = markedBlock(children);
+      // A marker on a line of its own names the block above it; it only leaves an anchor.
+      if (id && plainText(body) === "") return <span id={anchors ? blockAnchor(id) : undefined} />;
+      return <p id={id && anchors ? blockAnchor(id) : undefined}>{linkify(body)}</p>;
+    },
+    li: ({ children }) => {
+      const { body, id } = markedBlock(children);
+      return <li id={id && anchors ? blockAnchor(id) : undefined}>{linkify(body)}</li>;
+    },
     ul: ({ children }) => (
       <ul className="list-disc space-y-1 pl-6">{children}</ul>
     ),

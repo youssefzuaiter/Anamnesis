@@ -30,6 +30,7 @@ export const BLOCKS: readonly Block[] = [
   { id: "callout-danger", label: "Callout: danger", hint: "Something that can go wrong", glyph: "Stop", markdown: "> [!danger] Danger\n> Write the danger here.", select: "Write the danger here." },
   { id: "toggle", label: "Toggle", hint: "Text that folds open and closed", glyph: ">", markdown: "> [!note]- Toggle title\n> The hidden text.", select: "Toggle title" },
   { id: "table", label: "Table", hint: "Rows and columns, edited as a grid", glyph: "Tbl", markdown: "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |", select: null },
+  { id: "embed", label: "Embed a note", hint: "Show another note's text here", glyph: "![[", markdown: "![[Note title]]", select: "Note title" },
   { id: "code", label: "Code block", hint: "Fenced code", glyph: "</>", markdown: "```\ncode\n```", select: "code" },
   { id: "formula", label: "Formula", hint: "A block of maths", glyph: "f(x)", markdown: "$$\nx^2\n$$", select: "x^2" },
   { id: "divider", label: "Divider", hint: "A horizontal line", glyph: "--", markdown: "---", select: null },

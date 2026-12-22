@@ -496,3 +496,19 @@ export async function setUnlocked(userId: string, noteId: string, plaintext: str
 export async function deleteVersionsOf(userId: string, noteId: string): Promise<number> {
   return (await prisma.noteVersion.deleteMany({ where: { userId, noteId } })).count;
 }
+
+/**
+ * The notes an embed may show: the caller's own, not in the trash. `locked` is
+ * returned so the service can refuse them; a locked note's `content` is only an
+ * encrypted envelope, which the service never reads.
+ */
+export async function findNotesForEmbed(
+  userId: string,
+  ids: string[],
+): Promise<{ id: string; title: string; content: string; locked: boolean }[]> {
+  if (ids.length === 0) return [];
+  return prisma.note.findMany({
+    where: { userId, deletedAt: null, id: { in: ids } },
+    select: { id: true, title: true, content: true, locked: true },
+  });
+}

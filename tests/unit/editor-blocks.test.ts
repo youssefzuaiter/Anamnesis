@@ -110,3 +110,12 @@ test("a match in the name comes before a match only in the hint", () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(ids[0], "callout-note");
 });
+
+test("the Embed block writes an embed line and selects the title to replace", () => {
+  assert.equal(filterBlocks("embed")[0].id, "embed");
+  const block = BLOCKS.find((b) => b.id === "embed");
+  assert.ok(block);
+  const result = insertBlock("", 0, 0, block);
+  assert.equal(result.text, "![[Note title]]\n");
+  assert.equal(result.text.slice(result.selectStart, result.selectEnd), "Note title");
+});

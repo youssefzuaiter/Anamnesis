@@ -14,6 +14,7 @@ import { parseWikiLinks } from "@/lib/wiki-links";
 import { normalizeLineBreaks } from "@/lib/note-text";
 import { embeddableTextFor } from "@/services/embeddable-text";
 import * as linkRepository from "@/repositories/link-repository";
+import { resolveLinkTargets } from "@/services/embed-service";
 import type { NoteInput, NoteSummary } from "@/repositories/note-repository";
 import type { NoteModel as Note } from "@/generated/prisma/models";
 
@@ -46,12 +47,13 @@ export async function syncNoteIndex(userId: string, note: Note): Promise<void> {
 
 export async function syncNoteLinks(userId: string, note: Note): Promise<void> {
   // A locked note's links would reveal what it says, so it has none going out (links into it are other notes' own).
-  const titles = note.locked ? [] : parseWikiLinks(note.content);
-  const { resolved } = await linkRepository.resolveNoteTitles(userId, titles);
+  const raws = note.locked ? [] : parseWikiLinks(note.content);
+  // `[[Note#Heading]]` and `![[Note]]` link to the note too, so they are backlinks like any other.
+  const targets = raws.length > 0 ? await resolveLinkTargets(userId, raws) : new Map();
   await linkRepository.replaceOutgoingLinks(
     userId,
     note.id,
-    resolved.map((target) => target.id),
+    [...targets.values()].flatMap((target) => (target ? [target.id] : [])),
   );
 }
 
