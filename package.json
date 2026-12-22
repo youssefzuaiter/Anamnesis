@@ -30,7 +30,7 @@
     "linkedom": "^0.18.15",
     "mdast-util-gfm": "3.1.0",
     "mdast-util-to-markdown": "2.2.6",
-    "next": "16.5.0",
+    "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
     "ollama": "^0.6.4",
     "pdf-parse": "^2.4.5",
@@ -48,7 +48,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/mdast": "4.0.4",
     "@types/node": "^26",
@@ -56,9 +56,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6"
   },
   "packageManager": "pnpm@11.11.0"
