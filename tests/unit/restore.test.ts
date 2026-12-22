@@ -150,7 +150,7 @@ test("a schedule keeps an end only when it follows a start", () => {
 });
 
 test("every kind has a schema and a label for the report", () => {
-  assert.equal(RESTORE_KINDS.length, 13);
+  assert.equal(RESTORE_KINDS.length, 16);
 });
 
 test("a locked note's row is read without its ciphertext, flagged, and never fails the parse for its size", () => {

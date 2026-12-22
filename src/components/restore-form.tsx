@@ -20,6 +20,9 @@ const LABEL: Record<RestoreKind, [string, string]> = {
   weeklyGoals: ["weekly goal", "weekly goals"],
   propertyDefinitions: ["property", "properties"],
   collections: ["collection", "collections"],
+  canvases: ["canvas board", "canvas boards"],
+  canvasCards: ["canvas card", "canvas cards"],
+  canvasLines: ["canvas line", "canvas lines"],
   flashcards: ["flashcard", "flashcards"],
 };
 

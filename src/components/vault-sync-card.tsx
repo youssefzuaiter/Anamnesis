@@ -95,7 +95,7 @@ export function VaultSyncCard({ linked, preview, run, stop }: {
           </button>
         )}
       </div>
-      <div role="status" aria-live="polite" className="mt-3">
+      <div aria-live="polite" className="mt-3">
         {phase.name === "working" && <p className="text-sm text-text-muted">{phase.what}</p>}
         {phase.name === "failed" && <p className="text-sm text-danger">{phase.message}</p>}
         {phase.name === "previewed" && (

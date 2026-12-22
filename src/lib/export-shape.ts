@@ -30,6 +30,9 @@ export const EXPORTED_MODELS: Readonly<Record<string, string>> = {
   WeeklyGoal: "weeklyGoals",
   PropertyDefinition: "propertyDefinitions",
   Collection: "collections",
+  Canvas: "canvases",
+  CanvasCard: "canvasCards",
+  CanvasLine: "canvasLines",
   CalendarSubscription: "calendarSubscriptions",
 };
 

@@ -192,6 +192,24 @@ export const rowSchemas = {
     dateBy: z.string().max(200).nullish().catch(null),
     columns: z.array(z.unknown()).max(50).catch([]),
   }),
+  // A canvas board (item 65), its cards and its lines: read loosely here, checked again by the service that makes them. A card points at a note or task of the file; one that cannot be mapped is dropped and counted.
+  canvases: z.object({ id, name: z.string().max(200) }),
+  canvasCards: z.object({
+    id,
+    canvasId: refId,
+    kind: z.string().max(20),
+    refId,
+    text: z.string().max(2000).nullish().catch(null),
+    group: z.string().max(20).nullish().catch(null),
+    x: z.number().catch(0),
+    y: z.number().catch(0),
+  }),
+  canvasLines: z.object({
+    canvasId: refId,
+    fromId: refId,
+    toId: refId,
+    label: z.string().max(200).catch(""),
+  }),
   // A weekly goal (item 44): the measure and target are checked again by the same schema the app uses, so an odd one is counted as unreadable.
   weeklyGoals: z.object({
     measure: z.string().max(40),

@@ -134,6 +134,15 @@ export const tables = {
   collections: table(LIGHT_PAGE, (userId, page) =>
     prisma.collection.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
   ),
+  canvases: table(LIGHT_PAGE, (userId, page) =>
+    prisma.canvas.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
+  ),
+  canvasCards: table(LIGHT_PAGE, (userId, page) =>
+    prisma.canvasCard.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
+  ),
+  canvasLines: table(LIGHT_PAGE, (userId, page) =>
+    prisma.canvasLine.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
+  ),
   // The address is a secret: it is read to take its host and dropped here, for both forms of the file.
   calendarSubscriptions: table(LIGHT_PAGE, async (userId, page) => {
     const feeds = await prisma.calendarSubscription.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) });
@@ -211,6 +220,9 @@ export async function buildFullExport(userId: string) {
     weeklyGoals,
     propertyDefinitions,
     collections,
+    canvases,
+    canvasCards,
+    canvasLines,
     calendarSubscriptions,
   ] = await Promise.all([
     readUser(userId),
@@ -236,6 +248,9 @@ export async function buildFullExport(userId: string) {
     readAll(tables.weeklyGoals, userId),
     readAll(tables.propertyDefinitions, userId),
     readAll(tables.collections, userId),
+    readAll(tables.canvases, userId),
+    readAll(tables.canvasCards, userId),
+    readAll(tables.canvasLines, userId),
     readAll(tables.calendarSubscriptions, userId),
   ]);
 
@@ -266,6 +281,9 @@ export async function buildFullExport(userId: string) {
     weeklyGoals,
     propertyDefinitions,
     collections,
+    canvases,
+    canvasCards,
+    canvasLines,
     calendarSubscriptions,
   };
 }
