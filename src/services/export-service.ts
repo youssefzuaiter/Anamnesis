@@ -131,6 +131,9 @@ export const tables = {
   propertyDefinitions: table(LIGHT_PAGE, (userId, page) =>
     prisma.propertyDefinition.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
   ),
+  collections: table(LIGHT_PAGE, (userId, page) =>
+    prisma.collection.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) }),
+  ),
   // The address is a secret: it is read to take its host and dropped here, for both forms of the file.
   calendarSubscriptions: table(LIGHT_PAGE, async (userId, page) => {
     const feeds = await prisma.calendarSubscription.findMany({ where: { AND: [{ userId }, afterCreated(page.after)] }, ...oldestFirst(page) });
@@ -207,6 +210,7 @@ export async function buildFullExport(userId: string) {
     references,
     weeklyGoals,
     propertyDefinitions,
+    collections,
     calendarSubscriptions,
   ] = await Promise.all([
     readUser(userId),
@@ -231,6 +235,7 @@ export async function buildFullExport(userId: string) {
     readAll(tables.references, userId),
     readAll(tables.weeklyGoals, userId),
     readAll(tables.propertyDefinitions, userId),
+    readAll(tables.collections, userId),
     readAll(tables.calendarSubscriptions, userId),
   ]);
 
@@ -260,6 +265,7 @@ export async function buildFullExport(userId: string) {
     references,
     weeklyGoals,
     propertyDefinitions,
+    collections,
     calendarSubscriptions,
   };
 }

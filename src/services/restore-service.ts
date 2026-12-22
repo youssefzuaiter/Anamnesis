@@ -20,7 +20,9 @@ import * as weeklyGoalService from "@/services/weekly-goal-service";
 import * as repo from "@/repositories/restore-repository";
 import * as noteService from "@/services/note-service";
 import * as propertyService from "@/services/note-property-service";
-import { checkDefinition } from "@/lib/note-properties";
+import { checkDefinition, type PropertyType } from "@/lib/note-properties";
+import { checkSpec } from "@/lib/collection";
+import * as collectionService from "@/services/collection-service";
 import * as goalService from "@/services/goal-service";
 import * as projectService from "@/services/project-service";
 import * as courseService from "@/services/course-service";
@@ -215,7 +217,10 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
   }
 
   // --- property definitions (through the service: the same name, type and options rules; a name the account already has is kept as it is) -------
-  const haveProperties = new Set((await propertyService.listDefinitions(userId)).map((d) => d.name.toLowerCase()));
+  const existingDefinitions = await propertyService.listDefinitions(userId);
+  const haveProperties = new Set(existingDefinitions.map((d) => d.name.toLowerCase()));
+  // What the account will have once the definitions are in: a collection below is checked against this, in a preview as well as a run.
+  const knownDefinitions: { name: string; type: PropertyType; options: string[] }[] = existingDefinitions.map((d) => ({ name: d.name, type: d.type, options: d.options }));
   for (const row of rows.propertyDefinitions) {
     if (haveProperties.has(row.name.trim().toLowerCase())) {
       kinds.propertyDefinitions.present += 1;
@@ -239,7 +244,38 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
       throw error;
     }
     haveProperties.add(row.name.trim().toLowerCase());
+    const cleaned = checkDefinition(row);
+    if (cleaned.ok) knownDefinitions.push({ name: cleaned.name, type: row.type, options: cleaned.options });
     kinds.propertyDefinitions.create += 1;
+  }
+
+  // --- collections (through the service: the same checks, against the definitions above; one with a name the account already uses is kept as it is) ---
+  const haveCollections = new Set((await collectionService.listCollections(userId)).map((c) => c.name.toLowerCase()));
+  for (const row of rows.collections) {
+    const name = row.name.replace(/\s+/g, " ").trim().toLowerCase();
+    if (haveCollections.has(name)) {
+      kinds.collections.present += 1;
+      continue;
+    }
+    const raw = { name: row.name, view: row.view, tag: row.tag ?? null, conditions: row.conditions, groupBy: row.groupBy ?? null, dateBy: row.dateBy ?? null, columns: row.columns };
+    if (!checkSpec(raw, knownDefinitions).ok) {
+      kinds.collections.invalid += 1;
+      continue;
+    }
+    try {
+      if (apply) {
+        await collectionService.createCollection(userId, raw);
+        kinds.collections.created += 1;
+      }
+    } catch (error) {
+      if (error instanceof AppError) {
+        kinds.collections.invalid += 1;
+        continue;
+      }
+      throw error;
+    }
+    haveCollections.add(name);
+    kinds.collections.create += 1;
   }
 
   // --- notes: the vault importer's rule (same title family and text is already there; a different note under a
