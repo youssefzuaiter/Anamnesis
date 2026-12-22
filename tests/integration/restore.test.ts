@@ -411,7 +411,7 @@ test("collections come back through the service's own checks, against the restor
   const file = {
     propertyDefinitions: [{ name: "Status", type: "select", options: ["To read", "Done"] }],
     collections: [
-      { name: "Reading list", view: "board", tag: "paper", conditions: [{ property: "Status", op: "is", value: "Done" }], groupBy: "Status", columns: [] },
+      { name: "Reading list", view: "board", tag: "paper", conditions: [{ property: "Status", op: "is", value: "Done" }], groupBy: "Status", columns: [], views: [{ id: "x", name: "List", view: "table", groupBy: null, dateBy: null, columns: ["Status"] }, { id: "y", name: "Odd", view: "week", dateBy: "Nope" }] },
       { name: "already HERE", view: "table", conditions: [] }, // the account has this name, in any case
       { name: "Bad property", view: "table", conditions: [{ property: "Nope", op: "is", value: "x" }] },
       { name: "Bad view", view: "gallery", conditions: [] },
@@ -426,6 +426,7 @@ test("collections come back through the service's own checks, against the restor
   assert.equal(report.kinds.collections.created, 1);
   const made = await prisma.collection.findFirstOrThrow({ where: { userId: b, name: "Reading list" } });
   assert.deepEqual([made.view, made.groupBy, made.tag], ["board", "Status", "paper"]);
+  assert.deepEqual((made.views as { name: string }[]).map((v) => v.name), ["List"], "its other views come back too, except one that does not fit");
   const again = await restore(b, file, true);
   assert.equal(again.kinds.collections.created, 0, "restoring the same file adds nothing");
 });

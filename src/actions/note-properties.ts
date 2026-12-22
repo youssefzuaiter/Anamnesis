@@ -8,6 +8,7 @@ import * as service from "@/services/note-property-service";
 /** The account always comes from the session. The browser sends a note id, a property's name or id and a value; every one is checked again in the service. */
 function refresh() {
   revalidatePath("/notes/[id]", "page");
+  revalidatePath("/collections/[id]", "page");
 }
 
 export async function addPropertyAction(raw: unknown): Promise<ApiResponse<null>> {

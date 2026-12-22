@@ -265,7 +265,7 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
     }
     try {
       if (apply) {
-        await collectionService.createCollection(userId, raw);
+        await collectionService.createCollection(userId, raw, row.views);
         kinds.collections.created += 1;
       }
     } catch (error) {

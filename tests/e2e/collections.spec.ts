@@ -136,6 +136,9 @@ test("a week places a dated note on its day and moves by week", async ({ page })
   await expect(page).toHaveURL(/week=\d{4}-\d{2}-\d{2}/);
   await page.getByRole("link", { name: "Next week" }).click();
   await expect(page.locator("main")).toContainText(`Later ${id}`);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(page.locator("main")).toContainText(`Later ${id}`); // sorting stays in the week on screen
 });
 
 test("a removed property is named on the page, and a stranger's collection id is not found", async ({ page }) => {
@@ -220,5 +223,179 @@ test("on a 375px phone the board, the table and the week stay inside the page", 
     expect(overflow, `collection ${cid}`).toBeLessThanOrEqual(0);
   }
   await page.goto("/collections/new");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+// --- drag, Move, view tabs and new notes (item 72) ------------------------------------------------------------------------
+
+async function board(id: string, over: { conditions?: unknown[]; views?: unknown[] } = {}) {
+  const status = `Status ${id}`;
+  const tag = `t${id}`;
+  const name = `Drag ${id}`;
+  await definition(status, "select", ["Backlog", "Reading", "Done"]);
+  made.collections.push(name);
+  const cid = randomUUID();
+  await sql(`INSERT INTO "Collection" ("id","userId","name","view","tag","conditions","groupBy","columns","views","updatedAt") VALUES ($1,$2,$3,'board',$4,$5::jsonb,$6,'{}',$7::jsonb,now())`, [cid, await me(), name, tag, JSON.stringify(over.conditions ?? []), status, JSON.stringify(over.views ?? [])]);
+  return { cid, status, tag, column: (page: Page, option: string) => page.getByRole("region", { name: `${status}: ${option}` }) };
+}
+const valueOf = async (noteId: string, name: string) => ((await sql(`SELECT "properties" FROM "Note" WHERE "id" = $1`, [noteId]))[0].properties ?? {})[name];
+/** The board is interactive once a press of a count is answered. */
+async function ready(page: Page) {
+  const first = page.getByRole("group", { name: /^Show one/ }).getByRole("button").first();
+  await expect(async () => {
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+  }).toPass();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "false");
+}
+
+test("dragging a card to another column changes that note's property, and Undo puts it back", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id);
+  const noteId = await note(`Dragged ${id}`, b.tag, { [b.status]: "Backlog" });
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await b.column(page, "Backlog").getByRole("listitem").filter({ hasText: `Dragged ${id}` }).first().dragTo(b.column(page, "Done"));
+  await expect(b.column(page, "Done")).toContainText(`Dragged ${id}`);
+  await expect(page.getByRole("status").filter({ hasText: "Moved" })).toContainText("to Done");
+  expect(await valueOf(noteId, b.status)).toBe("Done");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(b.column(page, "Backlog")).toContainText(`Dragged ${id}`);
+  await expect.poll(() => valueOf(noteId, b.status)).toBe("Backlog");
+  await page.reload();
+  await expect(b.column(page, "Backlog")).toContainText(`Dragged ${id}`);
+});
+
+test("by keyboard, Move sets the column and focus stays with the card; a locked note cannot move", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id);
+  const noteId = await note(`Keyed ${id}`, b.tag, {});
+  const locked = await note(`Shut ${id}`, b.tag, { [b.status]: "Reading" });
+  await sql(`UPDATE "Note" SET "locked" = true, "content" = 'nxl1:SECRETCIPHER' WHERE "id" = $1`, [locked]);
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await page.getByRole("button", { name: `Move “Keyed ${id}”` }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Move to another column" });
+  await dialog.getByRole("button", { name: "Reading" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(b.column(page, "Reading")).toContainText(`Keyed ${id}`);
+  await expect(page.getByRole("button", { name: `Move “Keyed ${id}”` })).toBeFocused();
+  await expect.poll(() => valueOf(noteId, b.status)).toBe("Reading");
+  await expect(b.column(page, "No value")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Move “Shut ${id}”` })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("SECRET");
+});
+
+test("a move the server refuses is put back and says why", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id);
+  const noteId = await note(`Refused ${id}`, b.tag, { [b.status]: "Backlog" });
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await sql(`UPDATE "Note" SET "locked" = true WHERE "id" = $1`, [noteId]);
+  await page.getByRole("button", { name: `Move “Refused ${id}”` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("locked");
+  await expect(b.column(page, "Backlog")).toContainText(`Refused ${id}`);
+  expect(await valueOf(noteId, b.status)).toBe("Backlog");
+});
+
+test("a view is added as a tab, opened by its address, renamed and removed", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id);
+  await note(`Tabbed ${id}`, b.tag, { [b.status]: "Backlog" });
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await page.getByRole("button", { name: "+ Add a view" }).click();
+  const add = page.getByRole("dialog", { name: "Add a view" });
+  await add.getByLabel("View name").fill("As a list");
+  await add.getByLabel(b.status, { exact: true }).check();
+  await add.getByRole("button", { name: "Add view" }).click();
+  await expect(page).toHaveURL(/view=/);
+  const tabs = page.getByRole("navigation", { name: "Views" });
+  await expect(tabs.getByRole("link", { name: "As a list" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("table")).toContainText(`Tabbed ${id}`);
+  await page.reload();
+  await expect(page.getByRole("table")).toContainText("Backlog");
+  await expect(async () => {
+    await page.getByRole("button", { name: "View options" }).click({ timeout: 1000 });
+    await expect(page.getByRole("dialog", { name: "View options" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.getByLabel("New name for this view").fill("Plain list");
+  await page.getByRole("button", { name: "Rename" }).click();
+  await expect(tabs.getByRole("link", { name: "Plain list" })).toBeVisible();
+  await page.getByRole("button", { name: "View options" }).click();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Remove view" }).click();
+  await expect(tabs.getByRole("link")).toHaveCount(1);
+  await expect(b.column(page, "Backlog")).toContainText(`Tabbed ${id}`);
+});
+
+test("a new note from a column lands there, and one the conditions hide says so", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id);
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  const add = async (title: string) => {
+    await page.getByRole("button", { name: "New note in Reading" }).click();
+    await page.getByLabel("Title of the new note in Reading").fill(title);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+  };
+  await add(`Fresh ${id}`);
+  await expect(b.column(page, "Reading")).toContainText(`Fresh ${id}`);
+  const [row] = await sql(`SELECT "id","tags" FROM "Note" WHERE "title" = $1`, [`Fresh ${id}`]);
+  made.notes.push(row.id);
+  expect(row.tags).toEqual([b.tag]);
+  expect(await valueOf(row.id, b.status)).toBe("Reading");
+
+  await sql(`UPDATE "Collection" SET "conditions" = $2::jsonb WHERE "id" = $1`, [b.cid, JSON.stringify([{ property: b.status, op: "is", value: "Done" }])]);
+  await page.reload();
+  await ready(page);
+  await add(`Unseen ${id}`);
+  await expect(page.locator("main")).toContainText("so it is not listed");
+  await expect(b.column(page, "Reading")).not.toContainText(`Unseen ${id}`);
+  made.notes.push((await sql(`SELECT "id" FROM "Note" WHERE "title" = $1`, [`Unseen ${id}`]))[0].id);
+});
+
+test("a condition can be left out for now, and find and sort narrow and order the board", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id, { conditions: [{ property: `Status ${id}`, op: "is", value: "Reading" }] });
+  await note(`Zebra ${id}`, b.tag, { [b.status]: "Reading" });
+  await note(`Apple ${id}`, b.tag, { [b.status]: "Reading" });
+  await note(`Other ${id}`, b.tag, { [b.status]: "Done" });
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await expect(page.locator("main")).not.toContainText(`Other ${id}`);
+  await page.getByRole("link", { name: /^Leave out for now/ }).click();
+  await expect(b.column(page, "Done")).toContainText(`Other ${id}`);
+  await page.getByRole("link", { name: /^Put back/ }).click();
+  await expect(page.locator("main")).not.toContainText(`Other ${id}`);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(b.column(page, "Reading").getByRole("link").first()).toHaveText(`Apple ${id}`);
+  await page.getByLabel("Find in this collection").fill("zeb");
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(`Apple ${id}`);
+  await expect(b.column(page, "Reading")).toContainText(`Zebra ${id}`);
+});
+
+test("on a 375px phone one column shows at a time and Move works from a sheet", async ({ page }) => {
+  const id = randomUUID().slice(0, 6);
+  const b = await board(id, { views: [1, 2, 3, 4].map((n) => ({ id: `v${n}`, name: `A longer view name ${n}`, view: "table", groupBy: null, dateBy: null, columns: [] })) });
+  const noteId = await note(`Pocket ${"long title ".repeat(8)}${id}`, b.tag, { [b.status]: "Backlog" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/collections/${b.cid}`);
+  await ready(page);
+  await expect(b.column(page, "Backlog")).toBeVisible();
+  await expect(b.column(page, "Reading")).toBeHidden();
+  await page.getByRole("button", { name: /^Move “Pocket/ }).click();
+  const choice = page.getByRole("dialog").getByRole("button", { name: "Reading" });
+  expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await choice.click();
+  await expect.poll(() => valueOf(noteId, b.status)).toBe("Reading");
+  await page.getByRole("group", { name: /^Show one/ }).getByRole("button", { name: /Reading/ }).click();
+  await expect(b.column(page, "Reading")).toContainText("Pocket");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

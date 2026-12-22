@@ -191,6 +191,7 @@ export const rowSchemas = {
     groupBy: z.string().max(200).nullish().catch(null),
     dateBy: z.string().max(200).nullish().catch(null),
     columns: z.array(z.unknown()).max(50).catch([]),
+    views: z.array(z.unknown()).max(50).catch([]),
   }),
   // A canvas board (item 65), its cards and its lines: read loosely here, checked again by the service that makes them. A card points at a note or task of the file; one that cannot be mapped is dropped and counted.
   canvases: z.object({ id, name: z.string().max(200) }),

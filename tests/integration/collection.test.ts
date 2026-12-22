@@ -166,3 +166,109 @@ test("deleting an account removes its collections", async () => {
   await prisma.user.delete({ where: { id: u } });
   assert.equal(await prisma.collection.count({ where: { userId: u } }), 0);
 });
+
+// --- several views, cards and new notes from a column (item 72) -----------------------------------------------------------
+
+const view = (over: Record<string, unknown> = {}) => ({ name: "By date", view: "week", groupBy: null, dateBy: "Due", columns: [], ...over });
+const board = (over: Record<string, unknown> = {}) => spec({ name: "Board", view: "board", groupBy: "Status", tag: "paper", ...over });
+
+test("a collection gets more views, each renamed and removed on its own, and editing the collection keeps them", async () => {
+  const { u } = await setup();
+  const { id } = await collections.createCollection(u, board());
+  assert.deepEqual((await collections.runCollection(u, id)).views, []);
+  const week = await collections.addView(u, id, view());
+  const table = await collections.addView(u, id, view({ name: "Rated", view: "table", dateBy: null, columns: ["Rating"] }));
+  const run = await collections.runCollection(u, id, { view: week.id });
+  assert.deepEqual(run.views.map((v) => v.name), ["By date", "Rated"]);
+  assert.deepEqual([run.active, run.spec.view, run.spec.dateBy], [week.id, "week", "Due"]);
+  assert.deepEqual(run.rows.map((r) => r.title).sort(), ["Adam", "Attention"], "the same filter in every view");
+  await collections.renameView(u, id, week.id, "  Due   dates ");
+  await collections.updateCollection(u, id, board({ name: "Renamed" }));
+  assert.deepEqual((await collections.runCollection(u, id)).views.map((v) => v.name), ["Due dates", "Rated"]);
+  await collections.removeView(u, id, week.id);
+  const after = await collections.runCollection(u, id, { view: week.id });
+  assert.deepEqual([after.views.map((v) => v.id), after.active, after.spec.view], [[table.id], null, "board"], "a removed view opens the first one");
+});
+
+test("a view that does not fit is refused, the list is capped, and several added at once all stay", async () => {
+  const { u } = await setup();
+  const { id } = await collections.createCollection(u, board());
+  for (const raw of [null, view({ dateBy: "Status" }), view({ name: "" }), { ...view(), id: "mine" }, { ...view(), userId: u }]) await refuses(collections.addView(u, id, raw), "VALIDATION_ERROR");
+  assert.equal((await collections.runCollection(u, id)).views.length, 0);
+  const names = ["A", "B", "C", "D", "E", "F", "G"];
+  await Promise.all(names.map((name) => collections.addView(u, id, view({ name }))));
+  assert.deepEqual((await collections.runCollection(u, id)).views.map((v) => v.name).sort(), names);
+  await refuses(collections.addView(u, id, view({ name: "Eighth" })), "VALIDATION_ERROR");
+  const first = (await collections.runCollection(u, id)).views[0];
+  for (const name of ["", "x".repeat(61), 5, null, "a\nb"]) await refuses(collections.renameView(u, id, first.id, name), "VALIDATION_ERROR");
+  for (const bad of ["gone", null, 5, "__proto__"]) {
+    await refuses(collections.renameView(u, id, bad, "X"), "RESOURCE_NOT_FOUND");
+    await refuses(collections.removeView(u, id, bad), "RESOURCE_NOT_FOUND");
+  }
+});
+
+test("another account cannot add, rename or remove a view, or make a note through a collection", async () => {
+  const { u } = await setup();
+  const { id } = await collections.createCollection(u, board());
+  const v = await collections.addView(u, id, view());
+  const other = await newUser();
+  await props.createDefinition(other, { name: "Status", type: "select", options: ["Reading"] });
+  await props.createDefinition(other, { name: "Due", type: "date" });
+  await refuses(collections.addView(other, id, view()), "RESOURCE_NOT_FOUND");
+  await refuses(collections.renameView(other, id, v.id, "Stolen"), "RESOURCE_NOT_FOUND");
+  await refuses(collections.removeView(other, id, v.id), "RESOURCE_NOT_FOUND");
+  await refuses(collections.addNote(other, id, { title: "x", property: "Status", option: "Reading" }), "RESOURCE_NOT_FOUND");
+  assert.deepEqual((await collections.runCollection(u, id)).views.map((x) => x.name), ["By date"]);
+  assert.equal(await prisma.note.count({ where: { userId: other } }), 0);
+});
+
+test("a grouping or a dropped condition asked for in the address changes only what is shown", async () => {
+  const { u } = await setup();
+  await props.createDefinition(u, { name: "Mood", type: "select", options: ["Good"] });
+  const { id } = await collections.createCollection(u, board({ conditions: [{ property: "Rating", op: "gt", value: 3 }, { property: "Status", op: "set", value: null }] }));
+  assert.deepEqual((await collections.runCollection(u, id)).rows.map((r) => r.title), ["Attention"]);
+  const wide = await collections.runCollection(u, id, { group: "Mood", without: [0] });
+  assert.deepEqual([wide.spec.groupBy, wide.rows.map((r) => r.title).sort(), wide.saved.conditions.length], ["Mood", ["Adam", "Attention"], 2]);
+  for (const group of ["Due", "Nope", null, 5]) assert.equal((await collections.runCollection(u, id, { group })).spec.groupBy, "Status");
+  assert.deepEqual((await collections.runCollection(u, id, { without: [7, -1, 0.5] })).rows.map((r) => r.title), ["Attention"]);
+  assert.equal((await collections.runCollection(u, id)).spec.groupBy, "Status", "nothing was saved");
+});
+
+test("a new note from a column has the collection's tag and that option, and says when the filter hides it", async () => {
+  const { u } = await setup();
+  const plain = await collections.createCollection(u, board());
+  const made1 = await collections.addNote(u, plain.id, { title: "  Fresh ", property: "Status", option: "Done" });
+  assert.equal(made1.shown, true);
+  const row = await prisma.note.findUniqueOrThrow({ where: { id: made1.id } });
+  assert.deepEqual([row.userId, row.title, row.tags, row.properties], [u, "Fresh", ["paper"], { Status: "Done" }]);
+  const picky = await collections.createCollection(u, board({ name: "Picky", conditions: [{ property: "Rating", op: "set", value: null }] }));
+  assert.equal((await collections.addNote(u, picky.id, { title: "Hidden", property: "Status", option: "Done" })).shown, false);
+  const before = await prisma.note.count({ where: { userId: u } });
+  const good = { title: "T", property: "Status", option: "Done" };
+  for (const raw of [null, { ...good, title: " " }, { ...good, title: "x".repeat(201) }, { ...good, option: "Nope" }, { ...good, property: "Due" }, { ...good, property: "Nope" }, { ...good, userId: u }]) await refuses(collections.addNote(u, plain.id, raw), "VALIDATION_ERROR");
+  assert.equal(await prisma.note.count({ where: { userId: u } }), before);
+});
+
+test("cards carry a short plain preview and the course, never a locked note's text or another account's", async () => {
+  const { u, a, b } = await setup();
+  const course = await prisma.course.create({ data: { userId: u, code: "CMP1", title: "Machines", term: "Fall 2026" } });
+  await prisma.note.update({ where: { id: a }, data: { content: `# Head\n\n**Bold** words ${"long ".repeat(100)}`, courseId: course.id } });
+  await prisma.note.update({ where: { id: b }, data: { content: "nxl1:SECRETCIPHER", locked: true } });
+  const { id } = await collections.createCollection(u, board());
+  const cards = await collections.cardDetails(u, [a, b]);
+  assert.match(cards[a].excerpt, /^Head Bold words long/);
+  assert.ok(cards[a].excerpt.length <= 121);
+  assert.equal(cards[a].place, "CMP1");
+  assert.equal(cards[b].excerpt, "");
+  assert.ok(!JSON.stringify(cards).includes("SECRET"));
+  assert.deepEqual(await collections.cardDetails(await newUser(), [a, b]), {});
+  assert.ok((await collections.runCollection(u, id)).rows.length === 2);
+});
+
+test("notes of the collection that are due to come back are listed, and only those", async () => {
+  const { u, a, b, c } = await setup();
+  const past = new Date(Date.now() - 1000);
+  for (const [noteId, nextAt] of [[a, past], [b, new Date(Date.now() + 86_400_000)], [c, past]] as const) await prisma.noteResurface.create({ data: { userId: u, noteId, step: 0, nextAt } });
+  assert.deepEqual((await collections.dueInCollection(u, [a, b])).map((d) => d.title), ["Attention"]);
+  assert.deepEqual(await collections.dueInCollection(await newUser(), [a, b, c]), []);
+});
