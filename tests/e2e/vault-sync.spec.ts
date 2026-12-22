@@ -1,11 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
 /** Folder sync, driven through the browser: a preview writes nothing, Sync now does what the preview said, Stop leaves both sides alone. */
-const folder = path.join(os.tmpdir(), "anamnesis-e2e-vault");
+const folder = path.join(process.cwd(), "tests", "e2e", ".auth", "vault");
 const main = (page: Page) => page.locator("main");
 const stamp = `${Date.now()}`;
 const mine = `Sync mine ${stamp}`;
