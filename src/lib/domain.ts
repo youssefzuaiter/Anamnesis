@@ -36,6 +36,8 @@ export const TASK_MINUTES_MIME_PREFIX = "application/x-nexus-task-minutes-";
 // A card dragged between the columns of a project board. A different type from the one above on purpose: the
 // calendar's drop targets look for TASK_DRAG_MIME, so a board card must not light them up.
 export const BOARD_DRAG_MIME = "application/x-anamnesis-board-task-id";
+/** A note card dragged between the columns of a collection's board. */
+export const COLLECTION_DRAG_MIME = "application/x-anamnesis-collection-note-id";
 
 /**
  * Announced on `window` after something moves tasks in or out of "due today"

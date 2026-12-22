@@ -38,6 +38,17 @@ export async function listDue(userId: string, now: Date, limit: number): Promise
   return rows.map((row) => ({ noteId: row.noteId, title: row.note.title, locked: row.note.locked, step: row.step, nextAt: row.nextAt }));
 }
 
+/** The due notes among `ids`, soonest first. */
+export async function listDueAmong(userId: string, ids: string[], now: Date, limit: number): Promise<{ noteId: string; title: string }[]> {
+  const rows = await prisma.noteResurface.findMany({
+    where: { userId, noteId: { in: ids }, nextAt: { lte: now }, note: { userId, deletedAt: null } },
+    orderBy: { nextAt: "asc" },
+    take: limit,
+    select: { noteId: true, note: { select: { title: true } } },
+  });
+  return rows.map((row) => ({ noteId: row.noteId, title: row.note.title }));
+}
+
 export function countDue(userId: string, now: Date): Promise<number> {
   return prisma.noteResurface.count({ where: { userId, nextAt: { lte: now }, note: { userId, deletedAt: null } } });
 }

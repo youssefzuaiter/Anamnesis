@@ -43,3 +43,48 @@ export async function deleteCollectionAction(id: unknown): Promise<ApiResponse<n
     return toApiResponse(error);
   }
 }
+
+export async function addViewAction(id: unknown, raw: unknown): Promise<ApiResponse<{ id: string }>> {
+  try {
+    const userId = await requireUserId();
+    const made = await service.addView(userId, id, raw);
+    refresh();
+    return ok(made);
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}
+
+export async function renameViewAction(id: unknown, viewId: unknown, name: unknown): Promise<ApiResponse<null>> {
+  try {
+    const userId = await requireUserId();
+    await service.renameView(userId, id, viewId, name);
+    refresh();
+    return ok(null);
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}
+
+export async function removeViewAction(id: unknown, viewId: unknown): Promise<ApiResponse<null>> {
+  try {
+    const userId = await requireUserId();
+    await service.removeView(userId, id, viewId);
+    refresh();
+    return ok(null);
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}
+
+export async function addCollectionNoteAction(id: unknown, raw: unknown): Promise<ApiResponse<{ id: string; shown: boolean }>> {
+  try {
+    const userId = await requireUserId();
+    const made = await service.addNote(userId, id, raw);
+    refresh();
+    revalidatePath("/notes");
+    return ok(made);
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}

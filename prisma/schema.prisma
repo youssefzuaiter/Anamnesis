@@ -736,6 +736,8 @@ model Collection {
   groupBy    String?
   dateBy     String?
   columns    String[]
+  /// The other views of the same filter (item 72): a list of { id, name, view, groupBy, dateBy, columns }. The fields above are the first view.
+  views      Json     @default("[]")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

@@ -4,23 +4,13 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createCollectionAction, updateCollectionAction } from "@/actions/collections";
 import { MAX_COLLECTION_NAME, MAX_COLUMNS, MAX_CONDITIONS, MAX_TAG, OPS_FOR, VIEWS, type CollectionSpec, type Op, type ViewKind } from "@/lib/collection";
+import { OP_LABEL } from "@/lib/collection-views";
 import type { PropertyDefinitionLike } from "@/lib/note-properties";
 
 const FIELD = "min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 text-sm text-text sm:min-h-9";
 const BUTTON = "inline-flex min-h-11 items-center rounded-lg border border-border-strong px-3.5 text-sm font-semibold text-text hover:bg-surface-subtle disabled:opacity-50 sm:min-h-9";
 const LABEL = "text-xs font-semibold text-text-muted";
 
-const OP_LABEL: Record<Op, string> = {
-  is: "is",
-  is_not: "is not",
-  contains: "contains",
-  gt: "is greater than",
-  lt: "is less than",
-  before: "is before",
-  after: "is after",
-  set: "has a value",
-  not_set: "is empty",
-};
 const VIEW_LABEL: Record<ViewKind, string> = { table: "Table", board: "Board", week: "Week" };
 
 type Row = { key: number; property: string; op: Op; value: string };
@@ -210,9 +200,9 @@ export function CollectionForm({ definitions, id, initial }: { definitions: Prop
           </select>
         </div>
       )}
-      {view === "table" && definitions.length > 0 && (
+      {view !== "week" && definitions.length > 0 && (
         <fieldset className="rounded-xl border border-border-subtle p-3.5">
-          <legend className="px-1 text-sm font-semibold text-text">Columns (up to {MAX_COLUMNS})</legend>
+          <legend className="px-1 text-sm font-semibold text-text">{view === "table" ? "Columns" : "Shown on each card"} (up to {MAX_COLUMNS})</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {definitions.map((d) => (
               <label key={d.name} className="flex min-h-11 items-center gap-2 text-sm text-text sm:min-h-9">
