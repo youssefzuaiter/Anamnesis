@@ -150,7 +150,7 @@ function yaml(value: unknown): string {
  */
 export function noteFile(
   note: { title: string; content: string; tags: string[]; isFavorite: boolean; createdAt: Date; updatedAt: Date },
-  meta: { course: string | null; project: string | null; attachments: string[] },
+  meta: { course: string | null; project: string | null; attachments: string[]; properties?: string[] },
 ): string {
   const lines = ["---", "anamnesis: 1", `title: ${yaml(note.title)}`];
   if (note.tags.length > 0) lines.push(`tags: ${yaml(note.tags)}`);
@@ -158,6 +158,8 @@ export function noteFile(
   if (meta.course !== null) lines.push(`course: ${yaml(meta.course)}`);
   if (meta.project !== null) lines.push(`project: ${yaml(meta.project)}`);
   if (meta.attachments.length > 0) lines.push(`attachments: ${yaml(meta.attachments.map((name) => `[[${name}]]`))}`);
+  // The note's own properties (item 61), as top-level keys that Obsidian reads. Their names can never be one of the keys above.
+  for (const line of meta.properties ?? []) lines.push(line);
   lines.push(`created: ${yaml(note.createdAt.toISOString())}`, `updated: ${yaml(note.updatedAt.toISOString())}`, "---", "");
   return `${lines.join("\n")}\n${note.content}`;
 }

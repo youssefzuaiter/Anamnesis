@@ -41,6 +41,8 @@ import { reasonLine } from "@/lib/link-reason";
 import { normalizeTitle } from "@/lib/wiki-links";
 import { PrintButton } from "@/components/print-button";
 import { NoteAround } from "@/components/note-around";
+import { NoteProperties } from "@/components/note-properties";
+import { noteProperties } from "@/services/note-property-service";
 import { NoteMoreMenu } from "@/components/note-more-menu";
 import { MENU_ITEM } from "@/components/menu-item";
 import { citedKeys } from "@/lib/citations";
@@ -104,7 +106,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const todoTitles = await proposeTodoTasks(userId, note.id);
 
   const cited = citedKeys(note.content);
-  const [projects, courses, outgoing, backlinks, titles, focusSwitches, cards, attachments, references] =
+  const [projects, courses, outgoing, backlinks, titles, focusSwitches, cards, attachments, references, propertyView] =
     await Promise.all([
       listProjectOptions(userId),
       listCourseOptions(userId),
@@ -115,6 +117,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       listForNote(userId, note.id),
       listAttachments(userId, note.id),
       referencesByKeys(userId, cited),
+      noteProperties(userId, note.id),
     ]);
   const [{ resolved, unresolved }, related, suggestions, mentions] = await Promise.all([
     resolveNoteTitles(userId, titles),
@@ -221,6 +224,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
                     Edited {EDITED.format(note.updatedAt)}
                   </span>
                 </div>
+                <NoteProperties noteId={note.id} definitions={propertyView.definitions} values={propertyView.values} />
               </>
             }
             body={
