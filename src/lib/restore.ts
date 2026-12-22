@@ -9,6 +9,7 @@ import { PROJECT_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES, MAX_CARD_ANSWER, MA
 import { noteContent } from "@/lib/note-text";
 import { normalizeTitle } from "@/lib/wiki-links";
 import { READ_STATUSES } from "@/lib/reading";
+import { PROPERTY_TYPES } from "@/lib/note-properties";
 
 /** The most a restore reads (one upload) and does in one run. Every number is a judgement, not a measured limit. */
 export const RESTORE_LIMITS = {
@@ -108,6 +109,8 @@ export const rowSchemas = {
       isFavorite: z.boolean().catch(false),
       projectId: refId,
       courseId: refId,
+      // A note's property values (item 61): kept only as plain data here and set one by one through the service, which checks each against its definition.
+      properties: z.record(z.string(), z.unknown()).nullish().catch(null),
     }),
   ),
   tasks: z.object({
@@ -172,6 +175,12 @@ export const rowSchemas = {
     repetitions: z.number().int().min(0).max(1000).catch(0),
     dueAt: date.catch(new Date(0)),
     lastReviewed: optionalDate,
+  }),
+  // A note property definition (item 61): checked again by the same rules the app uses when one is made, so an odd one is counted as unreadable.
+  propertyDefinitions: z.object({
+    name: z.string().max(200),
+    type: z.enum(PROPERTY_TYPES),
+    options: z.array(z.string().max(200)).max(100).catch([]),
   }),
   // A weekly goal (item 44): the measure and target are checked again by the same schema the app uses, so an odd one is counted as unreadable.
   weeklyGoals: z.object({

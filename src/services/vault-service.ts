@@ -12,6 +12,8 @@ import * as noteService from "@/services/note-service";
 import * as attachmentRepository from "@/repositories/attachment-repository";
 import * as courseRepository from "@/repositories/course-repository";
 import * as noteRepository from "@/repositories/note-repository";
+import { listDefinitions as listPropertyDefinitions } from "@/services/note-property-service";
+import { propertyFrontMatter, type PropertyDefinitionLike } from "@/lib/note-properties";
 import * as projectRepository from "@/repositories/project-repository";
 import { assertUserId, pagesOf, tables } from "@/services/export-service";
 
@@ -60,11 +62,12 @@ const isText = (mime: string) => mime.startsWith("text/");
 async function* writeVault(userId: string, options: { maxOffset?: number }): AsyncGenerator<Buffer> {
   assertUserId(userId);
 
-  const [identities, attachments, courses, projects] = await Promise.all([
+  const [identities, attachments, courses, projects, propertyDefinitions] = await Promise.all([
     noteRepository.listVaultIdentities(userId),
     attachmentRepository.listForVault(userId),
     courseRepository.listCourseOptions(userId),
     projectRepository.listProjectOptions(userId),
+    listPropertyDefinitions(userId),
   ]);
 
   // Every name is chosen before any file is written, so that the note a link would resolve to in
@@ -124,6 +127,7 @@ async function* writeVault(userId: string, options: { maxOffset?: number }): Asy
         course: note.courseId ? (courseCode.get(note.courseId) ?? null) : null,
         project: note.projectId ? (projectTitle.get(note.projectId) ?? null) : null,
         attachments: linked,
+        properties: propertyFrontMatter((note as { properties?: unknown }).properties, propertyDefinitions as PropertyDefinitionLike[]),
       });
       yield await writer.add({ name: fileName, data: Buffer.from(text, "utf8"), modified: note.updatedAt });
       noteCount += 1;

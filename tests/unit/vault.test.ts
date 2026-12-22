@@ -262,3 +262,13 @@ test("the vault constants are the plan's", () => {
   assert.equal(VAULT.maxMdBytes, 512 * 1024);
   assert.equal(VAULT.maxAttachmentsPerNote, 20);
 });
+
+test("a note's properties are top-level front matter keys before the dates, and the text still follows the closing line", () => {
+  const text = noteFile(
+    { title: "P", content: "Body", tags: [], isFavorite: false, createdAt: new Date("2026-01-01T00:00:00Z"), updatedAt: new Date("2026-01-02T00:00:00Z") },
+    { course: null, project: null, attachments: [], properties: ['Status: "Done"', "Rating: 5"] },
+  );
+  const lines = text.split("\n");
+  assert.deepEqual(lines.slice(0, 8), ["---", "anamnesis: 1", 'title: "P"', 'Status: "Done"', "Rating: 5", 'created: "2026-01-01T00:00:00.000Z"', 'updated: "2026-01-02T00:00:00.000Z"', "---"]);
+  assert.ok(text.endsWith("\n\nBody"));
+});

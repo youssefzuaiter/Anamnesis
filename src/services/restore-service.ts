@@ -19,6 +19,8 @@ import { goalSchema } from "@/lib/weekly-goals";
 import * as weeklyGoalService from "@/services/weekly-goal-service";
 import * as repo from "@/repositories/restore-repository";
 import * as noteService from "@/services/note-service";
+import * as propertyService from "@/services/note-property-service";
+import { checkDefinition } from "@/lib/note-properties";
 import * as goalService from "@/services/goal-service";
 import * as projectService from "@/services/project-service";
 import * as courseService from "@/services/course-service";
@@ -212,6 +214,34 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
     kinds.assessments.created = newAssessments.length;
   }
 
+  // --- property definitions (through the service: the same name, type and options rules; a name the account already has is kept as it is) -------
+  const haveProperties = new Set((await propertyService.listDefinitions(userId)).map((d) => d.name.toLowerCase()));
+  for (const row of rows.propertyDefinitions) {
+    if (haveProperties.has(row.name.trim().toLowerCase())) {
+      kinds.propertyDefinitions.present += 1;
+      continue;
+    }
+    // The same check the app makes when one is made, so a preview counts exactly what a run would refuse.
+    if (!checkDefinition(row).ok) {
+      kinds.propertyDefinitions.invalid += 1;
+      continue;
+    }
+    try {
+      if (apply) {
+        await propertyService.createDefinition(userId, { name: row.name, type: row.type, ...(row.type === "select" ? { options: row.options } : {}) });
+        kinds.propertyDefinitions.created += 1;
+      }
+    } catch (error) {
+      if (error instanceof AppError) {
+        kinds.propertyDefinitions.invalid += 1;
+        continue;
+      }
+      throw error;
+    }
+    haveProperties.add(row.name.trim().toLowerCase());
+    kinds.propertyDefinitions.create += 1;
+  }
+
   // --- notes: the vault importer's rule (same title family and text is already there; a different note under a
   //     title the account uses comes in as "Title (imported)", so it does not take [[Title]] from the real one) ----
   const existingNotes = await repo.existing.notes(userId);
@@ -270,6 +300,14 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
         report.failed += 1;
         console.error("[WARN] restore: note not created:", error);
         continue;
+      }
+      // Its property values, one at a time through the service: a value that no longer fits (or a property this account lacks) is left out, never stored as it came.
+      for (const [name, value] of Object.entries(row.properties ?? {}).slice(0, 30)) {
+        try {
+          await propertyService.setNoteProperty(userId, id, name, value);
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+        }
       }
     }
     noteIdByKey.set(`${family(note.title)}\u0000${contentHash(note.content)}`, id);

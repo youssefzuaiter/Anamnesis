@@ -18,6 +18,7 @@ const LABEL: Record<RestoreKind, [string, string]> = {
   events: ["event", "events"],
   references: ["reference", "references"],
   weeklyGoals: ["weekly goal", "weekly goals"],
+  propertyDefinitions: ["property", "properties"],
   flashcards: ["flashcard", "flashcards"],
 };
 

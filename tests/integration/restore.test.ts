@@ -381,3 +381,26 @@ test("weekly goals are restored one per measure: a measure already held is left 
   const again = await restore(b, file, true);
   assert.equal(again.kinds.weeklyGoals.created, 0, "restoring the same file adds nothing");
 });
+
+test("property definitions and a note's property values come back through the service's own rules, and a bad one is counted, not fatal", async () => {
+  const b = await newUser();
+  await prisma.propertyDefinition.create({ data: { userId: b, name: "Rating", type: "number", options: [] } });
+  const file = {
+    propertyDefinitions: [
+      { name: "rating", type: "text" }, // the account already has this name, in any case
+      { name: "Status", type: "select", options: ["To read", "Done"] },
+      { name: "Title", type: "text" }, // a name the note file uses itself
+      { name: "Empty", type: "select", options: [] },
+    ],
+    notes: [{ id: "n1", title: "Paper", content: "text", tags: [], properties: { Status: "Done", Rating: "4", Ghost: "x", __proto__: "bad" } }],
+  };
+  const preview = await restore(b, file, false);
+  assert.deepEqual([preview.kinds.propertyDefinitions.create, preview.kinds.propertyDefinitions.present, preview.kinds.propertyDefinitions.invalid], [1, 1, 2]);
+  assert.equal(await prisma.propertyDefinition.count({ where: { userId: b } }), 1, "a preview writes nothing");
+  const report = await restore(b, file, true);
+  assert.equal(report.kinds.propertyDefinitions.created, 1);
+  const note = await prisma.note.findFirstOrThrow({ where: { userId: b, title: "Paper" } });
+  assert.deepEqual(note.properties, { Status: "Done", Rating: 4 }, "only values that fit a definition of this account are kept");
+  const again = await restore(b, file, true);
+  assert.equal(again.kinds.propertyDefinitions.created, 0, "restoring the same file adds nothing");
+});

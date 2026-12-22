@@ -26,48 +26,49 @@ model User {
   recoveryCodes RecoveryCode[]
   authSessions  AuthSession[]
 
-  profile            UserProfile?
-  projects           Project[]
-  notes              Note[]
-  tasks              Task[]
-  events             Event[]
-  links              EntityLink[]
-  embeddings         WorkspaceEmbedding[]
-  telemetry          FocusTelemetry[]
-  auditLogs          AuditEvent[]
-  calendars          CalendarSubscription[]
-  flashcards         Flashcard[]
-  courses            Course[]
-  assessments        Assessment[]
-  noteVersions       NoteVersion[]
-  conversations      Conversation[]
-  messages           Message[]
-  attachments        Attachment[]
-  signatures         Signature[]
-  passkeys           Passkey[]
-  taskChecklistItems TaskChecklistItem[]
-  goals              Goal[]
-  studySessions      StudySession[]
-  reminderDeliveries ReminderDelivery[]
-  references         Reference[]
-  duplicateDecisions DuplicateDecision[]
-  activeTimer        ActiveTimer?
-  weeklyGoals        WeeklyGoal[]
-  cardReviews        CardReview[]
+  profile             UserProfile?
+  projects            Project[]
+  notes               Note[]
+  tasks               Task[]
+  events              Event[]
+  links               EntityLink[]
+  embeddings          WorkspaceEmbedding[]
+  telemetry           FocusTelemetry[]
+  auditLogs           AuditEvent[]
+  calendars           CalendarSubscription[]
+  flashcards          Flashcard[]
+  courses             Course[]
+  assessments         Assessment[]
+  noteVersions        NoteVersion[]
+  conversations       Conversation[]
+  messages            Message[]
+  attachments         Attachment[]
+  signatures          Signature[]
+  passkeys            Passkey[]
+  propertyDefinitions PropertyDefinition[]
+  taskChecklistItems  TaskChecklistItem[]
+  goals               Goal[]
+  studySessions       StudySession[]
+  reminderDeliveries  ReminderDelivery[]
+  references          Reference[]
+  duplicateDecisions  DuplicateDecision[]
+  activeTimer         ActiveTimer?
+  weeklyGoals         WeeklyGoal[]
+  cardReviews         CardReview[]
 }
 
 model UserProfile {
-  id         String @id @default(uuid())
-  userId     String @unique
+  id         String  @id @default(uuid())
+  userId     String  @unique
   // Which areas of life the account keeps (ROADMAP item 56): "school", "work" or "both". NULL means school, so a release that does not know the column keeps working.
   areas      String?
   // Empty until the user fills them in on /settings. These used to carry the
   // author's own university, program and student number as column defaults —
   // personal data baked into the schema, which is both a design smell and,
   // once this repository became public, a real disclosure.
-  university String @default("")
-  program    String @default("")
-  studentId  String @default("")
+  university String  @default("")
+  program    String  @default("")
+  studentId  String  @default("")
 
   // Focus tracking is behavioural data, so it is off unless explicitly enabled
   // and the server refuses to record anything while this is false.
@@ -160,6 +161,8 @@ model Note {
   isFavorite Boolean   @default(false)
   // A locked note (ROADMAP item 58): `content` then holds only an encrypted envelope (lib/note-lock.ts), never text.
   locked     Boolean   @default(false)
+  // Typed properties (ROADMAP item 61): { [PropertyDefinition.name]: value }. Written only by note-property-service, never by a note save.
+  properties Json?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
@@ -694,5 +697,21 @@ model Passkey {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// A typed property a note can hold (ROADMAP item 61): a name, a type and, for a select, its options. A note's value for it
+/// lives in `Note.properties` under this name, so a JSON restore needs no id mapping.
+model PropertyDefinition {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  type      String
+  options   String[]
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
   @@index([userId])
 }
