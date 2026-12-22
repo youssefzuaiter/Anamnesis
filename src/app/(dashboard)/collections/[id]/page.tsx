@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { scopeHref } from "@/lib/assistant-scope";
 import { notFound } from "next/navigation";
 import { AppError } from "@/lib/api-response";
 import { requireUserId } from "@/lib/session";
@@ -43,6 +44,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           </p>
         </div>
         <div className="flex items-center gap-1">
+          <Link href={scopeHref({ kind: "collection", id })} className="inline-flex min-h-11 items-center rounded-lg border border-border-strong px-3.5 text-sm font-semibold text-text hover:bg-surface-subtle sm:min-h-9">
+            Ask about this collection
+          </Link>
           <Link href={`/collections/${id}/edit`} className="inline-flex min-h-11 items-center rounded-lg border border-border-strong px-3.5 text-sm font-semibold text-text hover:bg-surface-subtle sm:min-h-9">
             Edit
           </Link>

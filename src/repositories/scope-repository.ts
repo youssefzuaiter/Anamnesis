@@ -26,6 +26,10 @@ export async function getScopeEntity(
       });
       return project ? { id: project.id, label: project.title } : null;
     }
+    case "collection": {
+      const collection = await prisma.collection.findFirst({ where: { id: scope.id, userId }, select: { id: true, name: true } });
+      return collection ? { id: collection.id, label: collection.name } : null;
+    }
     case "note": {
       const note = await prisma.note.findFirst({
         where: { id: scope.id, userId, deletedAt: null },
@@ -44,7 +48,7 @@ export async function listScopeMembers(
   userId: string,
   scope: AssistantScope,
 ): Promise<{ notes: string[]; tasks: string[]; events: string[] }> {
-  if (scope.kind === "note") return { notes: [], tasks: [], events: [] };
+  if (scope.kind === "note" || scope.kind === "collection") return { notes: [], tasks: [], events: [] };
 
   const link = scope.kind === "course" ? { courseId: scope.id } : { projectId: scope.id };
   const [notes, tasks, events] = await Promise.all([

@@ -1,3 +1,4 @@
+import { ResurfaceCard } from "@/components/resurface-card";
 import Link from "next/link";
 import { requireUserId } from "@/lib/session";
 import { auth } from "@/auth";
@@ -189,6 +190,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     indexedChunks,
     todayNote,
     revisit,
+    resurfaced,
     areaLabels,
   } = await getDashboard(userId, now, { areas, filter });
   const weeklyGoals = await getWeeklyGoals(userId, now);
@@ -437,6 +439,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               )}
             </div>
           </div>
+
+          {resurfaced.shown.length > 0 && <ResurfaceCard items={resurfaced.shown} more={resurfaced.more} />}
 
           {revisit && (
             <section aria-labelledby="revisit-title" className={`${CARD} mb-6`}>
