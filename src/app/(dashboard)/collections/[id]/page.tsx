@@ -31,7 +31,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   });
   if (!run) notFound();
   const { spec, saved, views, active, definitions, missing, truncated } = run;
-  const shown: Shown = { view: active, group: text(query.group, 60), sort: text(query.sort, 60), q: text(query.q, 100), without };
+  const shown: Shown = { view: active, group: text(query.group, 60), sort: text(query.sort, 60), q: text(query.q, 100), without, week: spec.view === "week" ? text(query.week, 10) : null };
   const find = shown.q?.trim().toLowerCase();
   const rows = sortRows(find ? run.rows.filter((r) => r.title.toLowerCase().includes(find)) : run.rows, shown.sort, definitions);
   const today = todayText();

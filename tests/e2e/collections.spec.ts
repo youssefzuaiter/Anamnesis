@@ -136,6 +136,9 @@ test("a week places a dated note on its day and moves by week", async ({ page })
   await expect(page).toHaveURL(/week=\d{4}-\d{2}-\d{2}/);
   await page.getByRole("link", { name: "Next week" }).click();
   await expect(page.locator("main")).toContainText(`Later ${id}`);
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(page.locator("main")).toContainText(`Later ${id}`); // sorting stays in the week on screen
 });
 
 test("a removed property is named on the page, and a stranger's collection id is not found", async ({ page }) => {
