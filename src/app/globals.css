@@ -165,6 +165,89 @@ input[type="radio"] {
 }
 
 /*
+ * Callouts and toggles (ROADMAP item 63). A note's `> [!note] Title` quote is drawn as
+ * a box (a `div`) or, with `-` or `+` after the kind, a native <details> toggle.
+ * The kind is always written as a word in the title (data-callout-kind), so the
+ * colour is a second signal, never the only one. Pairs are the app's own
+ * soft-background and ink tokens.
+ */
+[data-callout] {
+  --callout: var(--accent-ink);
+  --callout-bg: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--callout) 30%, transparent);
+  border-radius: 0.75rem;
+  background: var(--callout-bg);
+  padding: 0.75rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+}
+[data-callout="tip"] {
+  --callout: var(--ok);
+  --callout-bg: var(--ok-soft);
+}
+[data-callout="warning"] {
+  --callout: var(--warn);
+  --callout-bg: var(--warn-soft);
+}
+[data-callout="danger"] {
+  --callout: var(--danger);
+  --callout-bg: var(--danger-soft);
+}
+[data-callout] > * + * {
+  margin-top: 0.5rem;
+}
+[data-callout] [data-callout] {
+  background: var(--surface);
+}
+[data-callout-title] {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-weight: 600;
+}
+[data-callout-kind] {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--callout);
+}
+summary[data-callout-title] {
+  min-height: 44px;
+  margin: -0.75rem -1rem;
+  padding: 0 1rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 0.75rem;
+}
+summary[data-callout-title]::-webkit-details-marker {
+  display: none;
+}
+summary[data-callout-title]::after {
+  content: "";
+  flex: none;
+  margin-left: auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--callout);
+  border-bottom: 2px solid var(--callout);
+  transform: rotate(-45deg);
+}
+details[open] > summary[data-callout-title]::after {
+  transform: rotate(45deg);
+}
+details[data-callout][open] > summary[data-callout-title] {
+  margin-bottom: 0;
+}
+summary[data-callout-title]:focus-visible {
+  outline: 2px solid var(--callout);
+  outline-offset: 2px;
+}
+
+/*
  * Syntax colours for fenced code. highlight.js only adds class names; these map
  * them onto the app's own tokens, so code follows light and dark with the rest
  * of the page and there is no stock theme to keep in step. Every pair was
