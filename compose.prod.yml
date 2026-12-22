@@ -60,6 +60,8 @@ services:
       NTFY_URL: ${NTFY_APP_TOKEN:+http://ntfy:80}
       NTFY_TOKEN: ${NTFY_APP_TOKEN:-}
       NTFY_PUBLIC_URL: ${NTFY_PUBLIC_URL:-}
+      # Empty: folder sync is off. /vault is where compose mounts the Obsidian folder (see the volumes below).
+      OBSIDIAN_SYNC_DIR: ${OBSIDIAN_SYNC_DIR:-}
     extra_hosts:
       # Docker Desktop defines host.docker.internal itself; Linux needs this.
       - "host.docker.internal:host-gateway"
@@ -69,6 +71,9 @@ services:
       - "127.0.0.1:${ANAMNESIS_PORT:-3200}:3000"
     volumes:
       - attachments:/app/data/attachments
+      # Folder sync with Obsidian (optional, ROADMAP item 66): uncomment, put the vault's path on this Mac after the colon, and set
+      # OBSIDIAN_SYNC_DIR=/vault in .env.production. See ops/README.md, "Obsidian folder sync".
+      # - ${OBSIDIAN_VAULT_HOST_DIR:?set the vault folder}:/vault
     depends_on:
       postgres:
         condition: service_healthy

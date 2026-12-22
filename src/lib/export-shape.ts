@@ -37,6 +37,8 @@ export const EXPORTED_MODELS: Readonly<Record<string, string>> = {
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   WorkspaceEmbedding:
     "Derived from the exported text and rebuilt on request (Settings, Rebuild search index); its vector column cannot be written as JSON.",
+  NoteSync:
+    "Which file in a sync folder on this server each note is paired with: a fact about this machine's folder, meaningless on another server (the folder sync pairs notes again from their titles).",
   AuthSession:
     "Which browsers are signed in to this server right now: the server's security state, not the person's data, and meaningless on another server.",
   RecoveryCode:
