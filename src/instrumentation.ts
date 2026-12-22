@@ -7,4 +7,6 @@ export async function register() {
   startReminderScheduler();
   const { startCalendarSyncScheduler } = await import("@/services/calendar-sync-scheduler");
   startCalendarSyncScheduler();
+  const { startVaultSyncScheduler } = await import("@/services/vault-sync-scheduler");
+  startVaultSyncScheduler();
 }

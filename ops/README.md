@@ -282,6 +282,19 @@ The code is public, so assume anyone reading it knows exactly how it works.
 
 Dependabot proposes updates weekly (grouped, so each pull request runs the full suite once, not once per package) and raises security fixes as they are published. The "Dependency review" check fails a pull request that introduces a dependency with a known high-severity vulnerability. The dependency graph itself is under Insights → Dependency graph on GitHub.
 
+## Obsidian folder sync
+
+Optional (ROADMAP item 66). The app can keep a folder of Markdown files, for instance an Obsidian vault, in step with the notes. It is off until the server is told which folder.
+
+1. Pick the folder on this Mac, for example `~/Documents/Vault`.
+2. In `.env.production` add `OBSIDIAN_VAULT_HOST_DIR=/Users/you/Documents/Vault` and `OBSIDIAN_SYNC_DIR=/vault`.
+3. In `compose.prod.yml`, under the `app` service's `volumes`, uncomment the `${OBSIDIAN_VAULT_HOST_DIR}:/vault` line, then deploy as usual (`ops/deploy.sh` or `ops/update.sh`). Docker Desktop may ask to share the folder.
+4. Open Settings, **Folder sync**, press **Preview**, read it, press **Sync now**.
+
+From then on, notes already paired with a file follow each other every minute (a timer in the app; `VAULT_AUTO_SYNC=0` turns it off). **New** notes or files are never taken on their own: they appear in the next Preview. Nothing is deleted on either side; a note changed in both places is left as it is until you resolve it; locked notes are never written. **Stop syncing** forgets the pairings and touches nothing else.
+
+The folder belongs to one account, and the app only ever reads `.md` files under it: links, hidden folders (`.obsidian`, `.trash`) and files over 512 KB are skipped. Keep Obsidian's own sync (or iCloud) out of the same folder at the same time as a second writer if you can: two sync tools writing one file is how conflicts happen.
+
 ## Optional: LibreTranslate for note translation
 
 Translating a note (ROADMAP item 57) uses the local model unless `TRANSLATE_URL` is set. To use a self-hosted LibreTranslate instead, start the optional service from `docker-compose.yml`

@@ -59,6 +59,7 @@ model User {
   activeTimer         ActiveTimer?
   weeklyGoals         WeeklyGoal[]
   cardReviews         CardReview[]
+  noteSyncs           NoteSync[]
   noteResurfaces      NoteResurface[]
 }
 
@@ -181,6 +182,7 @@ model Note {
   attachments       Attachment[]
   keptApartAsFirst  DuplicateDecision[] @relation("DuplicateFirst")
   keptApartAsSecond DuplicateDecision[] @relation("DuplicateSecond")
+  folderSync        NoteSync?
   resurface         NoteResurface?
 
   @@index([userId])
@@ -796,6 +798,23 @@ model CanvasLine {
 
   @@unique([fromId, toId])
   @@index([canvasId])
+}
+
+/// Which file in the sync folder a note is kept in step with (ROADMAP item 66), and what both held when they last agreed (`state` is a hash of
+/// title, text, tags and favourite). `path` is relative to the folder, never absolute. A note is on at most one path and a path holds at most one note.
+model NoteSync {
+  id       String   @id @default(uuid())
+  userId   String
+  noteId   String   @unique
+  path     String
+  state    String
+  syncedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, path])
+  @@index([userId])
 }
 
 /// A note the person asked to see again on a widening schedule (ROADMAP item 67). `step` indexes lib/note-resurface's ladder; `nextAt` is when it is due.

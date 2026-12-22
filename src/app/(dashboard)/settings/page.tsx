@@ -5,6 +5,9 @@ import { auth } from "@/auth";
 import { requireUserId } from "@/lib/session";
 import { getProfile } from "@/repositories/profile-repository";
 import { ProfileForm } from "@/components/profile-form";
+import { VaultSyncCard } from "@/components/vault-sync-card";
+import { previewVaultSyncAction, runVaultSyncAction, stopVaultSyncAction } from "@/actions/vault-sync";
+import { vaultSyncStatus } from "@/services/vault-sync-service";
 import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { ReindexButton } from "@/components/reindex-button";
 import { getFeedLinkStatus } from "@/services/calendar-feed-service";
@@ -24,13 +27,14 @@ const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", 
 
 export default async function SettingsPage() {
   const userId = await requireUserId();
-  const [profile, session, feed, pushSettings, twoFactor, devices] = await Promise.all([
+  const [profile, session, feed, pushSettings, twoFactor, devices, sync] = await Promise.all([
     getProfile(userId),
     auth(),
     getFeedLinkStatus(userId),
     getPushSettings(userId),
     twoFactorStatus(userId),
     auth().then((current) => listSessions(userId, current?.sessionId ?? null)),
+    vaultSyncStatus(userId),
   ]);
 
   return (
@@ -116,6 +120,19 @@ export default async function SettingsPage() {
         <Link href="/audit" className="text-accent hover:underline">
           Review what the assistant proposed and what you approved
         </Link>
+      </div>
+
+      <div className="mt-6">
+        {sync.folder ? (
+          <VaultSyncCard linked={sync.linked} preview={previewVaultSyncAction} run={runVaultSyncAction} stop={stopVaultSyncAction} />
+        ) : (
+          <section aria-label="Folder sync" className="rounded-lg border border-border bg-surface p-4">
+            <h2 className="text-sm font-semibold text-text">Folder sync (Obsidian)</h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Off. To keep a folder of Markdown files in step with your notes, point the server at it: see “Obsidian folder sync” in ops/README.md.
+            </p>
+          </section>
+        )}
       </div>
 
       <h2 className="mb-2 mt-6 text-xs font-semibold text-text-faint">

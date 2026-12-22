@@ -138,7 +138,7 @@ export function attachmentParts(filename: string, mime: string): { stem: string;
  * the importer needs no YAML parser. JSON leaves U+2028, U+2029 and U+0085 raw, and YAML 1.1
  * reads those as line breaks; they are escaped.
  */
-function yaml(value: unknown): string {
+export function yaml(value: unknown): string {
   return JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
