@@ -182,6 +182,16 @@ export const rowSchemas = {
     type: z.enum(PROPERTY_TYPES),
     options: z.array(z.string().max(200)).max(100).catch([]),
   }),
+  // A collection (item 62): read loosely here and checked again by the same rules the app uses when one is made, so an odd one is counted as unreadable.
+  collections: z.object({
+    name: z.string().max(200),
+    view: z.string().max(20),
+    tag: z.string().max(200).nullish().catch(null),
+    conditions: z.array(z.unknown()).max(50).catch([]),
+    groupBy: z.string().max(200).nullish().catch(null),
+    dateBy: z.string().max(200).nullish().catch(null),
+    columns: z.array(z.unknown()).max(50).catch([]),
+  }),
   // A weekly goal (item 44): the measure and target are checked again by the same schema the app uses, so an odd one is counted as unreadable.
   weeklyGoals: z.object({
     measure: z.string().max(40),

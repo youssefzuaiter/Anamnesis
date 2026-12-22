@@ -29,6 +29,7 @@ export const EXPORTED_MODELS: Readonly<Record<string, string>> = {
   Reference: "references",
   WeeklyGoal: "weeklyGoals",
   PropertyDefinition: "propertyDefinitions",
+  Collection: "collections",
   CalendarSubscription: "calendarSubscriptions",
 };
 
