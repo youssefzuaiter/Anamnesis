@@ -10,7 +10,7 @@ import { CollectionTabs } from "@/components/collection-tabs";
 import { CollectionToolbar } from "@/components/collection-toolbar";
 import { TableView, WeekView } from "@/components/collection-views";
 import { collectionHref, conditionText, readWithout, sortRows, type Shown } from "@/lib/collection-views";
-import { cardDetails, dueInCollection, runCollection, COLLECTION_NOTE_LIMIT } from "@/services/collection-service";
+import { cardDetails, dueInCollection, revisitDates, runCollection, COLLECTION_NOTE_LIMIT } from "@/services/collection-service";
 
 export const metadata = { title: "Collection · Anamnesis" };
 
@@ -39,7 +39,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const groupDef = spec.groupBy ? definitions.find((d) => d.name === spec.groupBy) : undefined;
   const dateDef = spec.dateBy ? definitions.find((d) => d.name === spec.dateBy) : undefined;
   const isBoard = spec.view === "board" && groupDef !== undefined;
-  const [details, due] = await Promise.all([isBoard ? cardDetails(userId, rows.map((r) => r.id)) : {}, dueInCollection(userId, run.rows.map((r) => r.id))]);
+  const [details, due, revisit] = await Promise.all([isBoard ? cardDetails(userId, rows.map((r) => r.id)) : {}, dueInCollection(userId, run.rows.map((r) => r.id)), spec.view === "table" ? revisitDates(userId, rows.map((r) => r.id)) : {}]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -93,7 +93,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
               (spec.view === "week" ? (
                 dateDef && <WeekView rows={rows} def={dateDef} start={week} href={(w) => collectionHref(id, { ...shown, week: w })} />
               ) : (
-                <TableView rows={rows} spec={spec} definitions={definitions} />
+                <TableView rows={rows} spec={spec} definitions={definitions} revisit={revisit} now={new Date()} />
               ))}
         </div>
         <aside aria-label="About this collection" className="space-y-4">

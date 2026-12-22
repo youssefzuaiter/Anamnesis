@@ -77,3 +77,49 @@ test("a phone shows the Today card without overflow, light and dark", async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
+
+test("the command palette brings the open note back later, and stops it", async ({ page }) => {
+  await page.goto(`/notes/${noteId}`);
+  await page.waitForLoadState("networkidle");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await page.keyboard.press("ControlOrMeta+k");
+  await palette.getByLabel("Search or jump to").fill("bring");
+  await palette.getByRole("button", { name: "Bring this back later" }).click();
+  await expect(palette.getByRole("status")).toHaveText("This note comes back tomorrow.");
+  expect(await sql(`SELECT 1 FROM "NoteResurface" WHERE "noteId" = $1`, [noteId])).toHaveLength(1);
+  await expect(main(page).getByRole("button", { name: "Stop bringing this back" })).toBeVisible();
+  // By keyboard this time: the typed words still match the command, which now says the opposite.
+  await palette.getByLabel("Search or jump to").press("Enter");
+  await expect(palette.getByRole("status")).toHaveText("This note will not come back.");
+  // Closed and opened with the shortcut, the last message is gone.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(palette).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(palette).toBeVisible();
+  await expect(palette.getByRole("status")).toHaveText("");
+  expect(await sql(`SELECT 1 FROM "NoteResurface" WHERE "noteId" = $1`, [noteId])).toHaveLength(0);
+});
+
+test("the palette offers it only on a note", async ({ page }) => {
+  await page.goto("/notes");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByLabel("Search or jump to").fill("bring this back");
+  await expect(palette).toContainText("Nothing matched");
+});
+
+test("a collection's table shows when its notes come back, only if one does", async ({ page }) => {
+  const id = (await sql(`INSERT INTO "Collection" ("id","userId","name","view","tag","conditions","columns","updatedAt") VALUES (gen_random_uuid(), $1, $2, 'table', 'resurf', '[]', '{}', now()) RETURNING "id"`, [userId, collName]))[0].id;
+  await page.goto(`/collections/${id}`);
+  const table = main(page).getByRole("table");
+  await expect(table.getByText(title)).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Due to revisit" })).toHaveCount(0);
+  await sql(`INSERT INTO "NoteResurface" ("id","userId","noteId","step","nextAt") VALUES (gen_random_uuid(), $1, $2, 1, '2032-03-10T12:00:00Z')`, [userId, noteId]);
+  await page.reload();
+  await expect(table.getByRole("columnheader", { name: "Due to revisit" })).toBeVisible();
+  await expect(table.getByRole("row", { name: title })).toContainText("10 Mar 2032");
+  await sql(`UPDATE "NoteResurface" SET "nextAt" = now() - interval '1 hour' WHERE "noteId" = $1`, [noteId]);
+  await page.reload();
+  await expect(table.getByRole("row", { name: title })).toContainText("Now");
+});

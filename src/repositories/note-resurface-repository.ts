@@ -49,6 +49,11 @@ export async function listDueAmong(userId: string, ids: string[], now: Date, lim
   return rows.map((row) => ({ noteId: row.noteId, title: row.note.title }));
 }
 
+/** When each of `ids` that is on a schedule next comes back. */
+export async function listNextAmong(userId: string, ids: string[]): Promise<{ noteId: string; nextAt: Date }[]> {
+  return prisma.noteResurface.findMany({ where: { userId, noteId: { in: ids } }, select: { noteId: true, nextAt: true } });
+}
+
 export function countDue(userId: string, now: Date): Promise<number> {
   return prisma.noteResurface.count({ where: { userId, nextAt: { lte: now }, note: { userId, deletedAt: null } } });
 }

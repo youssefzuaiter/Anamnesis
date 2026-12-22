@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError } from "@/lib/api-response";
 import { MAX_EXTRA_VIEWS, checkView, cleanViewName, effectiveSpec, readStoredViews, type ExtraView } from "@/lib/collection-views";
 import { plainText } from "@/lib/plain-text";
-import { listDueAmong } from "@/repositories/note-resurface-repository";
+import { listDueAmong, listNextAmong } from "@/repositories/note-resurface-repository";
 import { setNoteProperty } from "@/services/note-property-service";
 import { createNote } from "@/services/note-service";
 import { MAX_COLLECTIONS, MAX_COLLECTION_NAME, checkSpec, matches, missingProperties, readStoredSpec, type CollectionSpec } from "@/lib/collection";
@@ -159,6 +159,12 @@ export async function cardDetails(userId: string, ids: string[]): Promise<CardDe
 /** The collection's notes that are due to come back (item 63), at most five. */
 export async function dueInCollection(userId: string, ids: string[], now: Date = new Date()): Promise<{ noteId: string; title: string }[]> {
   return ids.length === 0 ? [] : listDueAmong(userId, ids, now, 5);
+}
+
+/** When each note comes back, for the table's column; a note with no schedule is absent. */
+export async function revisitDates(userId: string, ids: string[]): Promise<Record<string, Date>> {
+  if (ids.length === 0) return {};
+  return Object.fromEntries((await listNextAmong(userId, ids)).map((r) => [r.noteId, r.nextAt]));
 }
 
 const newNote = z.strictObject({ title: z.string().trim().min(1, "Give the note a title.").max(200, "A title is at most 200 characters."), property: z.string(), option: z.string() });

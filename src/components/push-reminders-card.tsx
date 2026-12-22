@@ -83,7 +83,7 @@ export function PushRemindersCard({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium text-text">Send reminders to my phone</span>
                 <span className="mt-0.5 block text-xs text-text-muted">
-                  A morning list of what is due today, and a heads-up before events and planned tasks,
+                  A morning list of what is due today, the notes you asked to bring back, and a heads-up before events and planned tasks,
                   through the ntfy app, even when no Anamnesis tab is open. Off by default.
                 </span>
               </span>
@@ -108,7 +108,7 @@ export function PushRemindersCard({
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    Tasks due today
+                    Tasks due and notes to revisit
                     <select
                       value={settings.prefs.digestHour}
                       onChange={(event) => save({ digestHour: Number(event.target.value) })}

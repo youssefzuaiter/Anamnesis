@@ -28,8 +28,8 @@ function oneLine(title: string): string {
   return flat.length <= MAX_TITLE ? flat : `${flat.slice(0, MAX_TITLE - 1)}…`;
 }
 
-function digestBody(titles: string[], showTitles: boolean): string {
-  if (!showTitles) return `${titles.length} task${titles.length === 1 ? "" : "s"} due today`;
+function digestBody(titles: string[], showTitles: boolean, noun: string, ending: string): string {
+  if (!showTitles) return `${titles.length} ${noun}${titles.length === 1 ? "" : "s"} ${ending}`;
   const named = titles.slice(0, DIGEST_NAMES).map(oneLine).join(", ");
   const rest = titles.length - DIGEST_NAMES;
   return rest > 0 ? `${named} and ${rest} more` : named;
@@ -39,6 +39,8 @@ function digestBody(titles: string[], showTitles: boolean): string {
  * The notifications due at `now`:
  * - the digest of tasks due today, once the local hour reaches `digestHour` (and for the rest of that day,
  *   so a Mac that slept through the hour still sends it when it wakes);
+ * - the notes that have come back (ROADMAP item 74), once a day from the same hour. A locked note is not named: a lock
+ *   screen is a more public place than the app;
  * - each event or planned task that starts after `now` and no later than `leadMinutes` from now. A start
  *   that has already passed is never announced: a reminder for something that began is noise.
  */
@@ -46,16 +48,24 @@ export function planReminders(input: {
   now: Date;
   prefs: PushPrefs;
   dueToday: { id: string; title: string }[];
+  revisit: { title: string; locked: boolean }[];
   starting: { kind: "event" | "task"; id: string; title: string; start: Date }[];
 }): Planned[] {
-  const { now, prefs, dueToday, starting } = input;
+  const { now, prefs, dueToday, revisit, starting } = input;
   const out: Planned[] = [];
 
   if (dueToday.length > 0 && now.getHours() >= prefs.digestHour) {
     out.push({
       key: `digest:${localDateKey(now)}`,
       title: "Due today",
-      body: digestBody(dueToday.map((task) => task.title), prefs.showTitles),
+      body: digestBody(dueToday.map((task) => task.title), prefs.showTitles, "task", "due today"),
+    });
+  }
+  if (revisit.length > 0 && now.getHours() >= prefs.digestHour) {
+    out.push({
+      key: `revisit:${localDateKey(now)}`,
+      title: "Notes to look at again",
+      body: digestBody(revisit.map((note) => (note.locked ? "A locked note" : note.title)), prefs.showTitles, "note", "to look at again"),
     });
   }
 
