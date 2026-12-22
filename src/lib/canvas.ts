@@ -2,6 +2,8 @@
 // A card points at a note, a task or an attachment (an image) by id, or holds a short text of its own; nothing about the
 // thing it points at is copied onto the board.
 
+import { plainText } from "@/lib/plain-text";
+
 export const CARD_KINDS = ["note", "task", "image", "text"] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 export const REF_KINDS = ["note", "task", "image"] as const;
@@ -134,15 +136,9 @@ export function cardMatches(query: string, title: string, excerpt: string | null
   return title.toLowerCase().includes(q) || (excerpt ?? "").toLowerCase().includes(q);
 }
 
-/** A short plain-text excerpt of a note for a card: Markdown marks and `[[brackets]]` removed, spaces folded, cut at 120 characters. */
+/** A short plain-text excerpt of a note for a card (see `plainText`), cut at 120 characters. */
 export function excerptOf(markdown: string): string {
-  const plain = markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!?\[\[([^\]]{0,200})\]\]/g, "$1")
-    .replace(/!?\[([^\]]{0,200})\]\([^)]{0,500}\)/g, "$1")
-    .replace(/[#>*_`~|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const plain = plainText(markdown);
   return plain.length > 120 ? `${plain.slice(0, 117).trimEnd()}...` : plain;
 }
 

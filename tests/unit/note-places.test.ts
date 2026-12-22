@@ -188,3 +188,8 @@ test("text exactly at the limit is shown whole", () => {
   assert.deepEqual(truncateEmbed("x".repeat(EMBED_MAX_CHARS)), { text: "x".repeat(EMBED_MAX_CHARS), truncated: false });
   assert.equal(truncateEmbed("x".repeat(EMBED_MAX_CHARS + 1)).truncated, true);
 });
+
+test("a heading that also carries a block id is found by its words", () => {
+  const note = "# Top\n\n## Why it matters ^why\nParallel training.\n\n## Next\nmore\n";
+  assert.equal(findPlace(note, { kind: "heading", text: "Why it matters" }), "## Why it matters ^why\nParallel training.");
+});

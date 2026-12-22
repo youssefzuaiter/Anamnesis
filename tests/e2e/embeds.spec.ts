@@ -148,3 +148,14 @@ test("at 375px an embed with a wide table fits the page", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("a heading that carries a block id is still found by its words, and its link scrolls to it", async ({ page }) => {
+  const tag = Date.now();
+  const title = `Marked ${tag}`;
+  const sourceId = await makeNote(page, title, "# Top\n\n## Why it matters ^why\nParallel training.\n\n## Next\nelse\n");
+  await makeNote(page, `Reader ${tag}`, `![[${title}#Why it matters]]\n\nSee [[${title}#Why it matters]].\n`);
+  await expect(main(page)).toContainText("Parallel training.");
+  await expect(main(page)).not.toContainText("was not found");
+  await page.goto(`/notes/${sourceId}`);
+  await expect(page.locator("#h-why-it-matters")).toHaveCount(1);
+});

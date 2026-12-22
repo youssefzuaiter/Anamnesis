@@ -181,7 +181,8 @@ export async function NoteContent({
   const map = new Map(Object.entries(links));
   const headingId = (children: ReactNode) => {
     const text = anchors ? plainText(children) : null;
-    return text === null ? undefined : headingAnchor(text);
+    // A block id after the words is not part of the heading a link names.
+    return text === null ? undefined : headingAnchor(stripBlockMarker(text).text);
   };
   // A trailing ` ^id` names its block; it is hidden from the reading view (as in Obsidian).
   const markedBlock = (children: ReactNode): { body: ReactNode; id: string | null } => {

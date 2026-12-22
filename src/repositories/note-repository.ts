@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { DAILY_TAG } from "@/lib/daily";
+import { plainText } from "@/lib/plain-text";
 import type { NoteModel as Note } from "@/generated/prisma/models";
 
 export type NoteSummary = Pick<
@@ -23,7 +24,7 @@ function toSummary(
   note: Pick<Note, "id" | "title" | "tags" | "isFavorite" | "updatedAt" | "content" | "locked">,
 ): NoteSummary {
   // A locked note's content is ciphertext: no excerpt of it is ever made.
-  const flattened = note.locked ? "" : note.content.replace(/\s+/g, " ").trim();
+  const flattened = note.locked ? "" : plainText(note.content);
   return {
     id: note.id,
     title: note.title,
