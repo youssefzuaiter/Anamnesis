@@ -14,7 +14,7 @@ import {
 const ID = "5c9cfa77-4c99-4f6e-a64b-8466e70ba693";
 
 test("the kinds are a course, a project or a note", () => {
-  assert.deepEqual([...SCOPE_KINDS], ["course", "project", "note"]);
+  assert.deepEqual([...SCOPE_KINDS], ["course", "project", "note", "collection"]);
 });
 
 test("a ?scope= value of kind:uuid is read", () => {
@@ -36,7 +36,7 @@ test("anything else in ?scope= is ignored, not guessed at", () => {
     `course:${ID} `,
     ` course:${ID}`,
     "x".repeat(5000),
-    [`course:${ID}`, `note:${ID}`],
+    [`course:${ID}`, `note:${ID}`, `collection:${ID}`],
   ];
   for (const value of bad) assert.equal(parseScopeParam(value), null, String(value).slice(0, 40));
 });

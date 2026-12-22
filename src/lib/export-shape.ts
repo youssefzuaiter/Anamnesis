@@ -37,6 +37,8 @@ export const EXPORTED_MODELS: Readonly<Record<string, string>> = {
 export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   WorkspaceEmbedding:
     "Derived from the exported text and rebuilt on request (Settings, Rebuild search index); its vector column cannot be written as JSON.",
+  NoteResurface:
+    "A schedule for when to be shown a note again; it points at note ids that are new after a restore, and a schedule that starts over is no loss (ask again from the note's menu).",
   AuthSession:
     "Which browsers are signed in to this server right now: the server's security state, not the person's data, and meaningless on another server.",
   RecoveryCode:

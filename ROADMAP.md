@@ -189,4 +189,4 @@ Chosen with the owner after comparing the app with both: Obsidian's plain, linke
 - [x] **64. Embeds and block references** (M). `![[note]]` shows one note inside another; a link can point at one paragraph. Locked notes are never embedded.
 - [ ] **65. Canvas** (L, demo). A free-form board where notes, tasks and images are cards joined by lines.
 - [ ] **66. Obsidian folder sync** (L, security). Keep a folder of Markdown files in step with the app (the export exists; this is import and watch), with a preview before anything is written.
-- [ ] **67. Notes that resurface on a schedule, and "ask this collection"** (M, model). Spaced reminders for ideas, and a scoped assistant over one collection.
+- [x] **67. Notes that resurface on a schedule, and "ask this collection"** (M, model). Spaced reminders for ideas, and a scoped assistant over one collection.

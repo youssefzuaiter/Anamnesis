@@ -56,6 +56,7 @@ model User {
   activeTimer         ActiveTimer?
   weeklyGoals         WeeklyGoal[]
   cardReviews         CardReview[]
+  noteResurfaces      NoteResurface[]
 }
 
 model UserProfile {
@@ -177,6 +178,7 @@ model Note {
   attachments       Attachment[]
   keptApartAsFirst  DuplicateDecision[] @relation("DuplicateFirst")
   keptApartAsSecond DuplicateDecision[] @relation("DuplicateSecond")
+  resurface         NoteResurface?
 
   @@index([userId])
 }
@@ -735,4 +737,19 @@ model Collection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// A note the person asked to see again on a widening schedule (ROADMAP item 67). `step` indexes lib/note-resurface's ladder; `nextAt` is when it is due.
+model NoteResurface {
+  id        String   @id @default(uuid())
+  userId    String
+  noteId    String   @unique
+  step      Int      @default(0)
+  nextAt    DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([userId, nextAt])
 }

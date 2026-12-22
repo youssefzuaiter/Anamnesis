@@ -8,6 +8,7 @@ import {
 } from "@/repositories/conversation-repository";
 import type { Citation } from "@/services/assistant-service";
 import { formatScopeParam, parseScopeParam } from "@/lib/assistant-scope";
+import { listCollections } from "@/services/collection-service";
 import type { ScopeChoices } from "@/components/scope-picker";
 import { listCourseOptions } from "@/repositories/course-repository";
 import { listProjectOptions } from "@/repositories/project-repository";
@@ -30,19 +31,21 @@ export default async function AssistantPage({
   // one, another account's, or a deleted one is just "Everything".
   const requestedScope = parseScopeParam(params.scope);
 
-  const [indexedChunks, conversations, active, courses, projects, scopeEntity] =
+  const [indexedChunks, conversations, active, courses, projects, collections, scopeEntity] =
     await Promise.all([
       prisma.workspaceEmbedding.count({ where: { userId } }),
       listConversations(userId),
       requested ? getConversation(userId, requested) : Promise.resolve(null),
       listCourseOptions(userId),
       listProjectOptions(userId),
+      listCollections(userId),
       requestedScope ? getScopeEntity(userId, requestedScope) : Promise.resolve(null),
     ]);
   const scope = scopeEntity ? requestedScope : null;
   const scopeChoices: ScopeChoices = {
     courses: courses.map((course) => ({ id: course.id, label: `${course.code} — ${course.title}` })),
     projects: projects.map((project) => ({ id: project.id, label: project.title })),
+    collections: collections.map((collection) => ({ id: collection.id, label: collection.name })),
     note: scopeEntity && scope?.kind === "note" ? { id: scopeEntity.id, label: scopeEntity.label } : null,
   };
 
