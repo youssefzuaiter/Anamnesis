@@ -220,7 +220,8 @@ export function groupBoard<T extends { properties: unknown }>(rows: T[], def: Pr
     const hit = typeof v === "string" ? columns.find((c) => c.option !== null && c.option.toLowerCase() === v.toLowerCase()) : undefined;
     (hit ?? columns[columns.length - 1]).rows.push(row);
   }
-  return columns;
+  // A "No value" column with nothing in it is only noise.
+  return columns[columns.length - 1].rows.length === 0 ? columns.slice(0, -1) : columns;
 }
 
 // --- week ----------------------------------------------------------------------------------------------------------------

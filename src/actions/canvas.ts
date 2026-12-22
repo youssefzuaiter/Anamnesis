@@ -41,6 +41,9 @@ export async function moveCardAction(canvasId: unknown, cardId: unknown, x: unkn
 export async function setGroupAction(canvasId: unknown, cardId: unknown, group: unknown): Promise<ApiResponse<CanvasView>> {
   return run((u) => service.setGroup(u, canvasId, cardId, group));
 }
+export async function setColorAction(canvasId: unknown, cardId: unknown, color: unknown): Promise<ApiResponse<CanvasView>> {
+  return run((u) => service.setColor(u, canvasId, cardId, color));
+}
 export async function setTextAction(canvasId: unknown, cardId: unknown, text: unknown): Promise<ApiResponse<CanvasView>> {
   return run((u) => service.setText(u, canvasId, cardId, text));
 }

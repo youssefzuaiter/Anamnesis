@@ -171,6 +171,13 @@ test("a board has one column per option in order, then 'No value', and a value m
   ]);
 });
 
+test("a board shows 'No value' only when some note has no value", () => {
+  const status = defs[0];
+  const cols = groupBoard([{ id: "a", properties: { Status: "Done" } }], status);
+  assert.deepEqual(cols.map((c) => c.name), ["To read", "Reading", "Done"]);
+  assert.deepEqual(groupBoard([], status).map((c) => c.name), ["To read", "Reading", "Done"]);
+});
+
 test("weeks start on Monday, shift by whole weeks across year ends and a leap day, and have seven days", () => {
   assert.equal(weekStartOf("2026-12-22"), "2026-12-21");
   assert.equal(weekStartOf("2026-12-21"), "2026-12-21");

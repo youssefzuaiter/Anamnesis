@@ -13,6 +13,7 @@ import {
   removeCardAction,
   removeLineAction,
   renameCanvasAction,
+  setColorAction,
   setGroupAction,
   setLineLabelAction,
   setTextAction,
@@ -38,10 +39,11 @@ import {
   type LinkedNote,
   type Sources,
 } from "@/lib/canvas";
+import { TONES, kindTone, toneVars, type Tone } from "@/lib/palette";
 
 const KIND_WORD = { note: "Note", task: "Task", image: "Image", text: "Text" } as const;
 const GROUP_WORD: Record<Group, string> = { exam: "Exam", reading: "Reading", later: "Later" };
-const GROUP_EDGE: Record<Group, string> = { exam: "bg-warn", reading: "bg-accent", later: "bg-control" };
+const TONE_WORD: Record<Tone, string> = { gray: "Gray", teal: "Teal", blue: "Blue", amber: "Amber", red: "Red", plum: "Plum" };
 
 const button = "inline-flex min-h-11 items-center justify-center rounded-lg px-3.5 text-sm font-semibold sm:min-h-9";
 const quiet = `${button} border border-border-strong bg-surface text-text hover:bg-surface-subtle disabled:opacity-50`;
@@ -66,6 +68,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
   const [panel, setPanel] = useState<"none" | "add">("none");
   const [linking, setLinking] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [more, setMore] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -298,6 +301,12 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
     if (next) adopt(next);
   }
 
+  async function setColor(color: Tone | null) {
+    if (!selected) return;
+    const next = await call(setColorAction(view.id, selected.id, color ?? "none"));
+    if (next) adopt(next);
+  }
+
   async function saveText(id: string, text: string) {
     setTextDraft(null);
     if (text === byId.get(id)?.title) return;
@@ -400,10 +409,14 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
           <button type="button" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, Math.round((z + 0.1) * 10) / 10))} className={`${quiet} min-w-11 text-lg`}>
             +
           </button>
-          <button type="button" onClick={fit} className={quiet}>
-            Fit all cards
-          </button>
         </div>
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="canvas-more" className={`${quiet} ml-auto sm:hidden`}>
+          More
+        </button>
+        <div id="canvas-more" className={`${more ? "flex" : "hidden"} basis-full flex-wrap items-center gap-2 sm:contents`}>
+        <button type="button" onClick={fit} className={quiet}>
+          Fit all cards
+        </button>
         <div className="flex min-w-0 flex-1 basis-44 items-center">
           <label className="sr-only" htmlFor="canvas-find">
             Find a card
@@ -416,6 +429,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
               {m === "board" ? "Board" : "As a list"}
             </button>
           ))}
+        </div>
         </div>
       </div>
       <p className="mb-2 text-sm text-text-muted">
@@ -510,7 +524,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
               </div>
             )}
           </div>
-          <div className="rounded-2xl border border-border-subtle bg-surface p-4 shadow-card">
+          <div className={`rounded-2xl border border-border-subtle bg-surface p-4 shadow-card ${selected && panel !== "add" ? "max-sm:fixed max-sm:inset-x-2 max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:z-40 max-sm:max-h-[55dvh] max-sm:overflow-auto" : ""} ${!selected && panel !== "add" ? "max-sm:hidden" : ""}`}>
             {panel === "add" ? (
               <AddPanel
                 sources={sources}
@@ -580,11 +594,27 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
                   </div>
                 )}
 
-                <div className="mb-1 text-xs font-bold uppercase tracking-wide text-text-muted">Group (a coloured edge and a word)</div>
+                <div className="mb-1 text-xs font-bold uppercase tracking-wide text-text-muted">Group (a word on the card)</div>
                 <div role="group" aria-label="Group" className="mb-3 flex flex-wrap gap-1.5">
                   {[null, ...GROUPS].map((g) => (
                     <button key={g ?? "none"} type="button" aria-pressed={selected.group === g} onClick={() => void setGroup(g)} className={`${button} border-2 ${selected.group === g ? "border-accent bg-accent-soft text-accent-ink" : "border-border-strong bg-surface text-text hover:bg-surface-subtle"}`}>
                       {g ? GROUP_WORD[g] : "None"}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mb-1 text-xs font-bold uppercase tracking-wide text-text-muted">Colour</div>
+                <div role="group" aria-label="Card colour" className="mb-3 flex flex-wrap gap-1.5">
+                  {[null, ...TONES].map((t) => (
+                    <button
+                      key={t ?? "auto"}
+                      type="button"
+                      aria-pressed={selected.color === t}
+                      onClick={() => void setColor(t)}
+                      style={t ? toneVars(t) : undefined}
+                      className={`${button} border-2 ${t ? "" : "bg-surface text-text"} ${selected.color === t ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""} ${t === null ? "border-border-strong" : ""}`}
+                    >
+                      {t ? TONE_WORD[t] : "By kind"}
                     </button>
                   ))}
                 </div>
@@ -615,6 +645,7 @@ export function CanvasBoard({ initial }: { initial: CanvasView }) {
             )}
           </div>
         </aside>
+        {selected && panel !== "add" && <div aria-hidden="true" className="h-[45dvh] basis-full sm:hidden" />}
       </div>
     </div>
   );
@@ -647,13 +678,13 @@ type BoxProps = {
 
 function CardBox({ card: c, selected, dimmed, connectable, fromTitle, onSelect, onConnect, onDown, onMove, onUp, onKey }: BoxProps) {
   const gone = c.state === "gone";
+  const tone = kindTone(c.kind, c.color);
   return (
     <div
-      style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
-      className={`absolute overflow-hidden rounded-xl border bg-surface p-3 shadow-card ${selected ? "border-accent ring-4 ring-accent-soft" : "border-border-subtle"} ${dimmed ? "opacity-30" : ""}`}
+      style={{ left: c.x, top: c.y, width: c.w, height: c.h, backgroundColor: `var(--tone-${tone}-bg)`, ...(selected ? {} : { borderColor: `var(--tone-${tone}-edge)` }) }}
+      className={`absolute overflow-hidden rounded-xl border p-3 shadow-card ${selected ? "border-accent ring-4 ring-accent-soft" : ""} ${dimmed ? "opacity-30" : ""}`}
     >
-      {c.group && <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${GROUP_EDGE[c.group]}`} />}
-      <span className="absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full bg-surface-subtle px-2 py-px text-xs font-bold text-text-muted">{kindWord(c)}</span>
+      <span style={{ color: `var(--tone-${tone}-ink)` }} className="absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full bg-surface px-2 py-px text-xs font-bold">{kindWord(c)}</span>
       <button
         type="button"
         aria-label={`Move ${c.title}. Use the arrow keys, or drag.`}

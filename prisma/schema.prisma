@@ -768,6 +768,7 @@ model CanvasCard {
   refId     String?
   text      String?
   group     String?
+  color     String?
   x         Int
   y         Int
   createdAt DateTime @default(now())

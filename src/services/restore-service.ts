@@ -504,6 +504,7 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
       if (!made) continue;
       await canvasService.moveCard(userId, board, made.id, row.x, row.y);
       if (row.group) await canvasService.setGroup(userId, board, made.id, row.group).catch((e) => { if (!(e instanceof AppError)) throw e; });
+      if (row.color) await canvasService.setColor(userId, board, made.id, row.color).catch((e) => { if (!(e instanceof AppError)) throw e; });
       if (row.id !== undefined) cardOfFile.set(row.id, { board, id: made.id });
       kinds.canvasCards.created += 1;
     } catch (error) {

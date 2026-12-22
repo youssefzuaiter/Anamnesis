@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { groupBoard, groupWeek, propertyValue, shiftWeek, type CollectionSpec } from "@/lib/collection";
 import type { PropertyDefinitionLike, PropertyValue } from "@/lib/note-properties";
+import { DuePill, OptionPill, TonePill } from "@/components/tone-pill";
+import { optionTone } from "@/lib/palette";
 import type { CollectionRow } from "@/services/collection-service";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -9,7 +11,8 @@ const EDITED = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short"
 function show(def: PropertyDefinitionLike, value: PropertyValue | null) {
   if (value === null) return <span className="text-text-muted">–</span>;
   if (def.type === "checkbox") return value === true ? <span aria-label="Checked">✓</span> : <span className="text-text-muted" aria-label="Not checked">–</span>;
-  if (def.type === "date" && typeof value === "string") return DAY.format(new Date(`${value}T00:00:00Z`));
+  if (def.type === "date" && typeof value === "string") return <DuePill date={value} />;
+  if (def.type === "select" && typeof value === "string") return <OptionPill options={def.options} value={value} />;
   if (def.type === "link" && typeof value === "string")
     return (
       <a href={value} target="_blank" rel="noopener noreferrer" className="break-all text-accent-ink underline">
@@ -58,12 +61,18 @@ export function TableView({ rows, spec, definitions }: { rows: CollectionRow[]; 
 
 export function BoardView({ rows, def }: { rows: CollectionRow[]; def: PropertyDefinitionLike }) {
   const columns = groupBoard(rows, def);
+  const tone = (option: string | null) => (option === null ? null : optionTone(def.options, option));
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {columns.map((column) => (
-        <section key={column.name} aria-label={`${def.name}: ${column.name}`} className="min-w-0 rounded-xl border border-border-subtle bg-surface-subtle/50 p-3">
+        <section
+          key={column.name}
+          aria-label={`${def.name}: ${column.name}`}
+          style={{ borderTopColor: tone(column.option) ? `var(--tone-${tone(column.option)}-edge)` : undefined }}
+          className="min-w-0 rounded-xl border border-t-4 border-border-subtle bg-surface-subtle/50 p-3"
+        >
           <h2 className="mb-2 flex items-baseline justify-between gap-2 text-sm font-semibold text-text">
-            <span className="truncate">{column.name}</span>
+            {column.option && tone(column.option) ? <TonePill tone={tone(column.option)!}>{column.name}</TonePill> : <span className="truncate">{column.name}</span>}
             <span className="text-xs font-normal text-text-muted">{column.rows.length}</span>
           </h2>
           <ul className="space-y-2">

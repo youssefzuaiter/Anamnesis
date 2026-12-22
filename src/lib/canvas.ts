@@ -3,6 +3,7 @@
 // thing it points at is copied onto the board.
 
 import { plainText } from "@/lib/plain-text";
+import type { Tone } from "@/lib/palette";
 
 export const CARD_KINDS = ["note", "task", "image", "text"] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
@@ -152,6 +153,8 @@ export type CardView = {
   w: number;
   h: number;
   group: Group | null;
+  /** The colour picked for this card (a tone name), or null for the colour of its kind. */
+  color: Tone | null;
   /** The note's or task's title, the image's file name, or a text card's words. */
   title: string;
   /** A note's excerpt; null for a locked note, which is never read. */
