@@ -3,6 +3,7 @@ import { AppError } from "@/lib/api-response";
 import type { AssistantScope, ScopeKind } from "@/lib/assistant-scope";
 import type { SourceFilter } from "@/lib/vector";
 import * as scopeRepository from "@/repositories/scope-repository";
+import { runCollection } from "@/services/collection-service";
 
 export type ResolvedScope = {
   scope: AssistantScope;
@@ -16,6 +17,7 @@ const NOT_FOUND: Record<ScopeKind, string> = {
   course: "That course no longer exists.",
   project: "That project no longer exists.",
   note: "That note no longer exists.",
+  collection: "That collection no longer exists.",
 };
 
 /**
@@ -49,6 +51,13 @@ export async function resolveScope(
 
   if (scope.kind === "note") {
     return { scope, label: entity.label, within: { note: [entity.id] } };
+  }
+
+  if (scope.kind === "collection") {
+    // The notes the collection matches right now (its own rules, the caller's live notes), so a note that starts to match is asked about at once.
+    // A locked note has no text in the index, so it is left out rather than listed.
+    const run = await runCollection(userId, entity.id);
+    return { scope, label: entity.label, within: { note: run.rows.filter((row) => !row.locked).map((row) => row.id) } };
   }
 
   const members = await scopeRepository.listScopeMembers(userId, scope);

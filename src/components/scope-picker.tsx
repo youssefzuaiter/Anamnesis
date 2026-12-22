@@ -13,6 +13,7 @@ export type ScopeChoice = { id: string; label: string };
 export type ScopeChoices = {
   courses: ScopeChoice[];
   projects: ScopeChoice[];
+  collections: ScopeChoice[];
   /** Offered only when the page was opened for one note. */
   note: ScopeChoice | null;
 };
@@ -21,7 +22,7 @@ export type ScopeChoices = {
 export function scopeLabel(choices: ScopeChoices, scope: AssistantScope | null): string | null {
   if (!scope) return null;
   const list =
-    scope.kind === "course" ? choices.courses : scope.kind === "project" ? choices.projects : choices.note ? [choices.note] : [];
+    scope.kind === "course" ? choices.courses : scope.kind === "project" ? choices.projects : scope.kind === "collection" ? choices.collections : choices.note ? [choices.note] : [];
   return list.find((choice) => choice.id === scope.id)?.label ?? null;
 }
 
@@ -66,6 +67,15 @@ export function ScopePicker({
             {choices.projects.map((project) => (
               <option key={project.id} value={formatScopeParam({ kind: "project", id: project.id })}>
                 {project.label}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {choices.collections.length > 0 && (
+          <optgroup label="Collections">
+            {choices.collections.map((collection) => (
+              <option key={collection.id} value={formatScopeParam({ kind: "collection", id: collection.id })}>
+                {collection.label}
               </option>
             ))}
           </optgroup>

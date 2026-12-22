@@ -66,7 +66,8 @@ test("a preview writes nothing, Sync now does what it said, a second look finds 
   await page.getByRole("button", { name: "Stop syncing" }).click();
   await expect(main(page)).toContainText("Nothing is paired yet.");
   expect(await sql(`SELECT 1 FROM "NoteSync" WHERE "userId" = $1`, [userId])).toHaveLength(0);
-  expect((await readdir(folder)).length).toBe(2);
+  // Stop leaves every file as it was. In a whole run the account holds other notes too, so count these two, not the folder.
+  expect(await readdir(folder)).toEqual(expect.arrayContaining([`${mine}.md`, `${theirs}.md`]));
 });
 
 test("a phone shows the card without overflow, light and dark", async ({ page }) => {
