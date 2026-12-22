@@ -3,6 +3,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
+import { remarkCallouts } from "@/lib/callout";
 
 type MdNode = { type: string; value?: string; children?: MdNode[] };
 
@@ -46,6 +47,7 @@ export const remarkPlugins: NonNullable<Options["remarkPlugins"]> = [
   remarkGfm,
   remarkMath,
   limitFormulas,
+  remarkCallouts,
 ];
 
 /**
