@@ -429,3 +429,44 @@ test("collections come back through the service's own checks, against the restor
   const again = await restore(b, file, true);
   assert.equal(again.kinds.collections.created, 0, "restoring the same file adds nothing");
 });
+
+test("canvas boards come back with their note cards, text cards and lines; a card that points at nothing restored is counted, not guessed", async () => {
+  const b = await newUser();
+  await prisma.canvas.create({ data: { userId: b, name: "Already here" } });
+  const file = {
+    notes: [{ id: "n1", title: "Backprop", content: "chain rule", tags: [] }],
+    canvases: [
+      { id: "c1", name: "Midterm map" },
+      { id: "c2", name: "already HERE" },
+    ],
+    canvasCards: [
+      { id: "k1", canvasId: "c1", kind: "note", refId: "n1", x: 300, y: 200, group: "exam" },
+      { id: "k2", canvasId: "c1", kind: "text", text: "ask about the proof", x: 40, y: 40 },
+      { id: "k3", canvasId: "c1", kind: "note", refId: "gone", x: 10, y: 10 },
+      { id: "k4", canvasId: "c1", kind: "image", refId: "img", x: 10, y: 10 },
+      { id: "k5", canvasId: "c2", kind: "text", text: "kept as it was", x: 1, y: 1 },
+      { id: "k6", canvasId: "nowhere", kind: "text", text: "orphan", x: 1, y: 1 },
+    ],
+    canvasLines: [
+      { canvasId: "c1", fromId: "k1", toId: "k2", label: "needs" },
+      { canvasId: "c1", fromId: "k1", toId: "k3", label: "x" },
+      { canvasId: "c2", fromId: "k5", toId: "k5", label: "" },
+    ],
+  };
+  const preview = await restore(b, file, false);
+  assert.deepEqual([preview.kinds.canvases.create, preview.kinds.canvases.present], [1, 1]);
+  assert.deepEqual([preview.kinds.canvasCards.create, preview.kinds.canvasCards.unlinked, preview.kinds.canvasCards.present, preview.kinds.canvasCards.invalid], [2, 2, 1, 1], "a preview counts what a run does");
+  assert.equal(preview.kinds.canvasLines.create, 1);
+  assert.equal(await prisma.canvas.count({ where: { userId: b } }), 1, "a preview writes nothing");
+  const report = await restore(b, file, true);
+  assert.deepEqual([report.kinds.canvases.created, report.kinds.canvasCards.created, report.kinds.canvasLines.created], [1, 2, 1]);
+  const board = await prisma.canvas.findFirstOrThrow({ where: { userId: b, name: "Midterm map" }, include: { cards: true, lines: true } });
+  assert.equal(board.cards.length, 2);
+  const noteCard = board.cards.find((c) => c.kind === "note")!;
+  assert.equal(noteCard.refId, (await prisma.note.findFirstOrThrow({ where: { userId: b, title: "Backprop" } })).id, "the card points at the restored note, not the old id");
+  assert.deepEqual([noteCard.x, noteCard.y, noteCard.group], [300, 200, "exam"]);
+  assert.equal(board.lines.length, 1);
+  assert.equal(board.lines[0].label, "needs");
+  const again = await restore(b, file, true);
+  assert.equal(again.kinds.canvases.created, 0, "restoring the same file adds no board");
+});

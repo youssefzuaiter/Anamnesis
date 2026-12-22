@@ -23,6 +23,7 @@ import * as propertyService from "@/services/note-property-service";
 import { checkDefinition, type PropertyType } from "@/lib/note-properties";
 import { checkSpec } from "@/lib/collection";
 import * as collectionService from "@/services/collection-service";
+import * as canvasService from "@/services/canvas-service";
 import * as goalService from "@/services/goal-service";
 import * as projectService from "@/services/project-service";
 import * as courseService from "@/services/course-service";
@@ -440,6 +441,96 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
   if (apply) {
     await repo.insert.checklistItems(userId, newSteps);
     kinds.checklistItems.created = newSteps.length;
+  }
+
+
+  // --- canvas boards (through the service: the same checks and caps; a board with a name the account already uses is kept as it is) ---
+  // A card is put back only if the note or task it points at was restored in this run; an image card (attachment files are not in the file), one
+  // whose target is not in the account, and a board past the caps are dropped and counted, never guessed at.
+  const haveBoards = new Set((await canvasService.listCanvases(userId)).map((c) => c.name.toLowerCase()));
+  const boardOfFile = new Map<string, string | null>();
+  const cardOfFile = new Map<string, { board: string; id: string }>();
+  for (const row of rows.canvases) {
+    const name = row.name.replace(/\s+/g, " ").trim().toLowerCase();
+    if (haveBoards.has(name)) {
+      kinds.canvases.present += 1;
+      if (row.id !== undefined) boardOfFile.set(row.id, null);
+      continue;
+    }
+    haveBoards.add(name);
+    kinds.canvases.create += 1;
+    if (!apply) {
+      if (row.id !== undefined) boardOfFile.set(row.id, "preview");
+      continue;
+    }
+    try {
+      const made = await canvasService.createCanvas(userId, row.name);
+      kinds.canvases.created += 1;
+      if (row.id !== undefined) boardOfFile.set(row.id, made.id);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      kinds.canvases.invalid += 1;
+    }
+  }
+  for (const row of rows.canvasCards) {
+    const board = row.canvasId === null ? undefined : boardOfFile.get(row.canvasId);
+    if (board === undefined) {
+      kinds.canvasCards.invalid += 1; // a card of a board that is not in the file
+      continue;
+    }
+    if (board === null) {
+      kinds.canvasCards.present += 1; // its board was already here: left as it is
+      if (row.id !== undefined) cardOfFile.set(row.id, { board: "present", id: "present" });
+      continue;
+    }
+    let target: string | null = null;
+    if (row.kind === "note") target = map.get("notes", row.refId);
+    else if (row.kind === "task") target = row.refId === null ? null : (createdTaskIds.get(row.refId) ?? null);
+    else if (row.kind !== "text") target = null;
+    const input = row.kind === "text" ? { kind: "text", text: row.text ?? "" } : { kind: row.kind, refId: target };
+    if (row.kind !== "text" && target === null) {
+      kinds.canvasCards.unlinked += 1;
+      continue;
+    }
+    kinds.canvasCards.create += 1;
+    if (!apply) {
+      if (row.id !== undefined) cardOfFile.set(row.id, { board, id: "preview" });
+      continue;
+    }
+    try {
+      const before = new Set((await canvasService.getCanvas(userId, board)).cards.map((c) => c.id));
+      const view = await canvasService.addCard(userId, board, input);
+      const made = view.cards.find((c) => !before.has(c.id));
+      if (!made) continue;
+      await canvasService.moveCard(userId, board, made.id, row.x, row.y);
+      if (row.group) await canvasService.setGroup(userId, board, made.id, row.group).catch((e) => { if (!(e instanceof AppError)) throw e; });
+      if (row.id !== undefined) cardOfFile.set(row.id, { board, id: made.id });
+      kinds.canvasCards.created += 1;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      kinds.canvasCards.invalid += 1;
+    }
+  }
+  for (const row of rows.canvasLines) {
+    const from = row.fromId === null ? undefined : cardOfFile.get(row.fromId);
+    const to = row.toId === null ? undefined : cardOfFile.get(row.toId);
+    if (from?.board === "present" || to?.board === "present") {
+      kinds.canvasLines.present += 1;
+      continue;
+    }
+    if (!from || !to || from.board !== to.board) {
+      kinds.canvasLines.unlinked += 1;
+      continue;
+    }
+    kinds.canvasLines.create += 1;
+    if (!apply) continue;
+    try {
+      await canvasService.addLine(userId, from.board, from.id, to.id, row.label);
+      kinds.canvasLines.created += 1;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      kinds.canvasLines.invalid += 1;
+    }
   }
 
   // --- events ------------------------------------------------------------------------------------
