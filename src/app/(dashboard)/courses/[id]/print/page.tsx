@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/session";
 import { listCourses } from "@/repositories/course-repository";
 import { listCourseNotesForPrint } from "@/repositories/note-repository";
-import { resolveNoteTitles } from "@/repositories/link-repository";
+import { resolveLinkTargets } from "@/services/embed-service";
+import type { LinkTarget } from "@/lib/note-places";
 import { referencesByKeys } from "@/services/reference-service";
 import { NoteContent } from "@/components/note-content";
 import { citationContext } from "@/components/note-citations";
@@ -30,13 +31,12 @@ export default async function CoursePrintPage({ params }: PageProps<"/courses/[i
   // One lookup for every link and every cited work in the document, not one per note.
   const titles = [...new Set(notes.flatMap((note) => parseWikiLinks(note.content)))];
   const keys = [...new Set(notes.flatMap((note) => citedKeys(note.content)))];
-  const [{ resolved }, references] = await Promise.all([
-    resolveNoteTitles(userId, titles),
+  const [targets, references] = await Promise.all([
+    resolveLinkTargets(userId, titles),
     referencesByKeys(userId, keys),
   ]);
-  const linkTargets: Record<string, string | null> = {};
-  for (const title of titles) linkTargets[normalizeTitle(title)] = null;
-  for (const target of resolved) linkTargets[normalizeTitle(target.title)] = target.id;
+  const linkTargets: Record<string, LinkTarget | null> = {};
+  for (const title of titles) linkTargets[normalizeTitle(title)] = targets.get(normalizeTitle(title)) ?? null;
   const refs = references.map((fields) => ({ id: fields.id, fields }));
   const cited = (content: string) => new Set(citedKeys(content));
 

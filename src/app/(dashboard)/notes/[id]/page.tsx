@@ -13,9 +13,10 @@ import { FocusTracker } from "@/components/focus-tracker";
 import {
   getOutgoingLinks,
   getBacklinks,
-  resolveNoteTitles,
 } from "@/repositories/link-repository";
+import { resolveEmbeds, resolveLinkTargets } from "@/services/embed-service";
 import { parseWikiLinks } from "@/lib/wiki-links";
+import type { LinkTarget } from "@/lib/note-places";
 import { NoteLinks } from "@/components/note-links";
 import { listForNote } from "@/repositories/flashcard-repository";
 import { CardMaker } from "@/components/card-maker";
@@ -119,8 +120,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       referencesByKeys(userId, cited),
       noteProperties(userId, note.id),
     ]);
-  const [{ resolved, unresolved }, related, suggestions, mentions] = await Promise.all([
-    resolveNoteTitles(userId, titles),
+  const [targets, embeds, related, suggestions, mentions] = await Promise.all([
+    resolveLinkTargets(userId, titles),
+    resolveEmbeds(userId, note.content),
     findRelated(userId, "note", note.id, 5),
     suggestLinks(userId, note.id),
     findMentionsOf(userId, note.id),
@@ -128,9 +130,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
 
   // Normalized title -> id, so the renderer can turn [[Title]] into a real link
   // without re-querying per link.
-  const linkTargets: Record<string, string | null> = {};
-  for (const title of titles) linkTargets[normalizeTitle(title)] = null;
-  for (const target of resolved) linkTargets[normalizeTitle(target.title)] = target.id;
+  const linkTargets: Record<string, LinkTarget | null> = {};
+  for (const title of titles) linkTargets[normalizeTitle(title)] = targets.get(normalizeTitle(title)) ?? null;
+  const unresolved = titles.filter((title) => !linkTargets[normalizeTitle(title)]);
 
   const updateThisNote = updateNoteAction.bind(null, note.id);
   const course = courses.find((option) => option.id === note.courseId);
@@ -231,6 +233,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
               <NoteContent
                 content={note.content}
                 links={linkTargets}
+                embeds={embeds}
                 citations={citationContext(references.map((fields) => ({ id: fields.id, fields })), cited)}
               />
             }

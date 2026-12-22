@@ -404,3 +404,28 @@ test("property definitions and a note's property values come back through the se
   const again = await restore(b, file, true);
   assert.equal(again.kinds.propertyDefinitions.created, 0, "restoring the same file adds nothing");
 });
+
+test("collections come back through the service's own checks, against the restored definitions, and a bad one is counted, not fatal", async () => {
+  const b = await newUser();
+  await prisma.collection.create({ data: { userId: b, name: "Already here", view: "table", conditions: [] } });
+  const file = {
+    propertyDefinitions: [{ name: "Status", type: "select", options: ["To read", "Done"] }],
+    collections: [
+      { name: "Reading list", view: "board", tag: "paper", conditions: [{ property: "Status", op: "is", value: "Done" }], groupBy: "Status", columns: [] },
+      { name: "already HERE", view: "table", conditions: [] }, // the account has this name, in any case
+      { name: "Bad property", view: "table", conditions: [{ property: "Nope", op: "is", value: "x" }] },
+      { name: "Bad view", view: "gallery", conditions: [] },
+      { name: "Bad board", view: "board", conditions: [] },
+      { name: "", view: "table", conditions: [] },
+    ],
+  };
+  const preview = await restore(b, file, false);
+  assert.deepEqual([preview.kinds.collections.create, preview.kinds.collections.present, preview.kinds.collections.invalid], [1, 1, 4], "a preview counts what a run would refuse, using the definitions the file brings");
+  assert.equal(await prisma.collection.count({ where: { userId: b } }), 1, "a preview writes nothing");
+  const report = await restore(b, file, true);
+  assert.equal(report.kinds.collections.created, 1);
+  const made = await prisma.collection.findFirstOrThrow({ where: { userId: b, name: "Reading list" } });
+  assert.deepEqual([made.view, made.groupBy, made.tag], ["board", "Status", "paper"]);
+  const again = await restore(b, file, true);
+  assert.equal(again.kinds.collections.created, 0, "restoring the same file adds nothing");
+});

@@ -109,6 +109,7 @@ async function populate(userId: string, label: string) {
   const weeklyGoal = await prisma.weeklyGoal.create({ data: { userId, measure: "cards_reviewed", target: 50 } });
   const propertyDefinition = await prisma.propertyDefinition.create({ data: { userId, name: `Rating ${label}`, type: "number", options: [] } });
   await prisma.note.update({ where: { id: note.id }, data: { properties: { [`Rating ${label}`]: 5 } } });
+  const collection = await prisma.collection.create({ data: { userId, name: `Rated ${label}`, view: "table", tag: "paper", conditions: [{ property: `Rating ${label}`, op: "gt", value: 3 }], columns: [`Rating ${label}`] } });
   const profile = await prisma.userProfile.create({
     data: {
       userId, university: `Uni ${label}`, program: "AI", studentId: "123", targetGpa: 3.25, gpaScale: [{ letter: "AA", points: 4 }],
@@ -117,7 +118,7 @@ async function populate(userId: string, label: string) {
     },
   });
   return {
-    ids: [goal, project, course, assessment, note, version, attachment, card, task, checklistItem, subscription, event, link, telemetry, studySession, audit, conversation, message, reference, weeklyGoal, propertyDefinition, profile].map((row) => row.id),
+    ids: [goal, project, course, assessment, note, version, attachment, card, task, checklistItem, subscription, event, link, telemetry, studySession, audit, conversation, message, reference, weeklyGoal, propertyDefinition, collection, profile].map((row) => row.id),
     note, course, conversation,
   };
 }
