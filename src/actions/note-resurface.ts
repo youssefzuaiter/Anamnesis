@@ -17,6 +17,13 @@ async function run(call: (userId: string) => Promise<unknown>): Promise<ApiRespo
   }
 }
 
+export async function resurfaceStateAction(noteId: unknown): Promise<ApiResponse<{ on: boolean }>> {
+  try {
+    return ok(await service.resurfaceState(await requireUserId(), noteId));
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}
 export async function startResurfaceAction(noteId: unknown): Promise<ApiResponse<null>> {
   return run((userId) => service.startResurface(userId, noteId));
 }

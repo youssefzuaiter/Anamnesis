@@ -18,7 +18,7 @@ const at = (iso: string) => new Date(iso);
 const prefs = (over: Partial<PushPrefs> = {}): PushPrefs => ({ ...DEFAULT_PREFS, ...over });
 const due = (...titles: string[]) => titles.map((title, i) => ({ id: `t${i}`, title }));
 const plan = (now: string, input: Partial<Parameters<typeof planReminders>[0]> = {}) =>
-  planReminders({ now: at(now), prefs: prefs(), dueToday: [], starting: [], ...input });
+  planReminders({ now: at(now), prefs: prefs(), dueToday: [], revisit: [], starting: [], ...input });
 
 test("the zone this file needs is the one it runs in", () => {
   assert.equal(process.env.TZ, "Europe/London");
@@ -105,4 +105,24 @@ test("the date of a reminder is the local date, also on the clock-change day", (
   assert.deepEqual(plan("2026-10-25T08:00:00Z", { dueToday: due("A") }).map((p) => p.key), ["digest:2026-10-25"]);
   // Before the change (BST, UTC+1) 07:00 UTC is already 08:00 local.
   assert.deepEqual(plan("2026-10-24T07:00:00Z", { dueToday: due("A") }).map((p) => p.key), ["digest:2026-10-24"]);
+});
+
+const back = (...titles: string[]) => titles.map((title) => ({ title, locked: false }));
+
+test("notes to look at again go once a day from the digest hour, after the task list", () => {
+  assert.deepEqual(plan("2026-11-10T07:59:59Z", { revisit: back("Adam") }), []);
+  assert.deepEqual(plan("2026-11-10T08:00:00Z", { revisit: back("Adam", "Dropout") }), [
+    { key: "revisit:2026-11-10", title: "Notes to look at again", body: "Adam, Dropout" },
+  ]);
+  const all = plan("2026-11-10T15:00:00Z", { dueToday: due("A"), revisit: back("Adam"), starting: [soon("event", "e", "2026-11-10T15:05:00Z")] });
+  assert.deepEqual(all.map((p) => p.key.split(":")[0]), ["digest", "revisit", "event"]);
+  assert.equal(plan("2026-11-10T08:00:00Z", { revisit: back("A", "B", "C", "D", "E", "F") })[0].body, "A, B, C, D, E and 1 more");
+});
+
+test("a locked note is never named on the phone, and hidden titles only count", () => {
+  const mixed = [{ title: "Diary", locked: true }, { title: "Adam", locked: false }];
+  assert.equal(plan("2026-11-10T08:00:00Z", { revisit: mixed })[0].body, "A locked note, Adam");
+  const hidden = prefs({ showTitles: false });
+  assert.equal(plan("2026-11-10T08:00:00Z", { prefs: hidden, revisit: mixed })[0].body, "2 notes to look at again");
+  assert.equal(plan("2026-11-10T08:00:00Z", { prefs: hidden, revisit: back("Adam") })[0].body, "1 note to look at again");
 });

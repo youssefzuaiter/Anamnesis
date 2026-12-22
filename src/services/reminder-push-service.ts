@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { AppError } from "@/lib/api-response";
 import type { Publish } from "@/lib/ntfy";
 import { DEFAULT_PREFS, DIGEST_HOURS, LEAD_CHOICES, planReminders, type PushPrefs } from "@/lib/reminder-schedule";
+import { listDue } from "@/repositories/note-resurface-repository";
 import * as reminderRepository from "@/repositories/reminder-repository";
 
 /*
@@ -11,6 +12,8 @@ import * as reminderRepository from "@/repositories/reminder-repository";
  * here and in the repository's claim. The transport is passed in, so this file never sees a token.
  */
 
+/** Notes read for one alert; it names five and counts the rest, so past this the count stops growing. */
+const REVISIT_READ = 50;
 const RETENTION_MS = 30 * 86_400_000;
 
 export type PushSettings = { enabled: boolean; prefs: PushPrefs; topic: string | null; lastError: string | null };
@@ -82,11 +85,12 @@ export async function runReminderTick(now: Date, publish: Publish): Promise<{ se
   for (const account of await reminderRepository.listPushAccounts()) {
     try {
       const horizon = new Date(now.getTime() + account.prefs.leadMinutes * 60_000);
-      const [dueToday, starting] = await Promise.all([
+      const [dueToday, revisit, starting] = await Promise.all([
         reminderRepository.listDueToday(account.userId, endOfDay),
+        listDue(account.userId, now, REVISIT_READ),
         reminderRepository.listStarting(account.userId, now, horizon),
       ]);
-      for (const planned of planReminders({ now, prefs: account.prefs, dueToday, starting })) {
+      for (const planned of planReminders({ now, prefs: account.prefs, dueToday, revisit, starting })) {
         const claim = await reminderRepository.claimDelivery(account.userId, planned.key, now);
         if (!claim) continue;
         try {

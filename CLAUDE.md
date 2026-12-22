@@ -1492,6 +1492,17 @@ ROADMAP item 73 (*M*, not a demo entry: built from the roadmap sentence and look
 - **Found by looking:** an empty row above the new block, old cards scrolled out of sight although everything fitted, and a cut-off search hint; all fixed, the first two with a test.
 - **Not built:** SVG or PDF, choosing the theme or part of a board, adding from the collection's own page, keeping a board in step with a collection. **Not done:** the download on a real iPhone; `pnpm build`, the whole e2e suite, the evals and the container rehearsal (CI runs them).
 
+### Resurfacing in more places, and on the phone
+
+ROADMAP item 74 (*M*, not a demo entry: built from the roadmap sentence and looked at in the browser). Three additions to item 67. **No migration, no dependency.**
+
+- **"Due to revisit" in a collection's table.** Shown when at least one note in the table is on a schedule, so there is nothing to switch on; a date, or **Now** once it is due. Not a property, so it cannot be filtered on, sorted by or chosen as a column, and boards and weeks do not have it.
+- **The command palette** offers **Bring this back later** or **Stop bringing this back** while a note's page is open. The note comes from the address, and `resurfaceStateAction` says whether it is on a schedule (the caller's own live note, or the one refusal). It is **last in the list** because the answer arrives after the palette opens and must not move what is under the cursor. The palette stays open and says what happened.
+- **The phone.** One message a day, "Notes to look at again", from the hour chosen for the morning list, through the same scheduler, claim (`revisit:YYYY-MM-DD`) and three attempts as item 19. **It has no switch of its own**: it goes with "Send reminders to my phone", so someone who already has that on starts getting it, but only for notes they asked to see again. It repeats the next day while a note still waits. **A locked note is not named** ("A locked note"), though Today shows its title: a lock screen is more public. A note that comes due after that day's message has gone waits for the next day's; if none was due at the hour, the message goes when the first one is.
+- **Checked.** 2 unit, 4 integration and 3 browser tests, the rules' tests seen failing first. Ten mutants, all caught. The new action replayed through the real server with no session, another account's note and malformed ids: refused each time. Looked at: table and palette at 1280 light and 375 dark (overflow 0).
+- **Found while checking:** a message left in the palette when it was closed with the shortcut (fixed, tested), and a status line that was `display: none` while empty, which a screen reader can miss.
+- **Not done:** a message sent through a real ntfy or seen on a phone (the transport is item 19's, unchanged); the Settings card's new wording looked at (it shows only where ntfy is configured); `pnpm build`, the whole e2e suite, the evals and the container rehearsal (CI runs them).
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

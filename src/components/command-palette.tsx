@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { resurfaceStateAction, startResurfaceAction, stopResurfaceAction } from "@/actions/note-resurface";
 import { quickSearchAction } from "@/actions/search";
 import type { SearchHit } from "@/repositories/search-repository";
 
@@ -10,7 +11,8 @@ type Command = {
   kind: SearchHit["kind"] | "action";
   title: string;
   detail: string | null;
-  href: string;
+  /** Where it goes. Null for the one command that acts on the open note instead. */
+  href: string | null;
 };
 
 const NAVIGATION: Command[] = [
@@ -38,6 +40,9 @@ const KIND_LABELS: Record<Command["kind"], string> = {
   goal: "Goal",
 };
 
+/** The note whose page is open, from the address. */
+const openNote = (path: string) => /^\/notes\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(path)?.[1] ?? null;
+
 const DEBOUNCE_MS = 150;
 const MIN_QUERY = 2;
 
@@ -48,6 +53,10 @@ export function CommandPalette() {
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(0);
   const [searching, setSearching] = useState(false);
+  const noteId = openNote(usePathname());
+  // Whether the open note is on a schedule; null until the server has said, and for a page that is not one of the person's notes.
+  const [comesBack, setComesBack] = useState<{ noteId: string; on: boolean } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -59,6 +68,8 @@ export function CommandPalette() {
     setQuery("");
     setHits([]);
     setActive(0);
+    setComesBack(null);
+    setMessage(null);
   }, []);
 
   useEffect(() => {
@@ -66,6 +77,8 @@ export function CommandPalette() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen((wasOpen) => !wasOpen);
+        setMessage(null);
+        setComesBack(null); // asked again on opening: the note may have been changed elsewhere since
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -75,6 +88,19 @@ export function CommandPalette() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !noteId) return;
+    let stale = false;
+    resurfaceStateAction(noteId)
+      .then((result) => {
+        if (!stale && result.success) setComesBack({ noteId, on: result.data.on });
+      })
+      .catch(() => {}); // the command is simply not offered; the note's own button still says what went wrong
+    return () => {
+      stale = true;
+    };
+  }, [open, noteId]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -96,6 +122,7 @@ export function CommandPalette() {
   function onQueryChange(value: string) {
     setQuery(value);
     setActive(0);
+    setMessage(null);
 
     if (value.trim().length < MIN_QUERY) {
       requestId.current++;
@@ -106,7 +133,12 @@ export function CommandPalette() {
     }
   }
 
-  const filteredNavigation = NAVIGATION.filter((command) =>
+  // Last, because it arrives a moment after the palette opens and must not move what is already under the cursor.
+  const actions: Command[] =
+    comesBack && comesBack.noteId === noteId
+      ? [...NAVIGATION, { id: "bring-back", kind: "action", title: comesBack.on ? "Stop bringing this back" : "Bring this back later", detail: "This note", href: null }]
+      : NAVIGATION;
+  const filteredNavigation = actions.filter((command) =>
     command.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
@@ -131,7 +163,27 @@ export function CommandPalette() {
       ?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
 
+  // A second press before the answer repeats the same request, which changes nothing: starting and stopping can both be done twice.
+  async function toggleComesBack() {
+    if (!comesBack) return;
+    const { noteId: id, on } = comesBack;
+    try {
+      const result = await (on ? stopResurfaceAction(id) : startResurfaceAction(id));
+      if (result.success) {
+        setComesBack((now) => (now?.noteId === id ? { noteId: id, on: !on } : now));
+        router.refresh();
+      }
+      setMessage(!result.success ? result.error.message : on ? "This note will not come back." : "This note comes back tomorrow.");
+    } catch {
+      setMessage("Could not reach the server. Try again.");
+    }
+  }
+
   function go(command: Command) {
+    if (command.href === null) {
+      void toggleComesBack();
+      return;
+    }
     close();
     router.push(command.href);
   }
@@ -201,7 +253,7 @@ export function CommandPalette() {
                   }`}
                 >
                   <span className="w-14 shrink-0 text-xs font-medium text-text-faint">
-                    {KIND_LABELS[command.kind]}
+                    {command.href === null ? "Do" : KIND_LABELS[command.kind]}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-text">
                     {command.title}
@@ -216,6 +268,7 @@ export function CommandPalette() {
             ))
           )}
         </ul>
+        <div role="status">{message && <p className="border-t border-border-subtle px-4 py-2.5 text-sm text-text">{message}</p>}</div>
       </div>
     </div>
   );

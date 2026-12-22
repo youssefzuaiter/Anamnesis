@@ -315,3 +315,40 @@ test("an old failure stops being shown once a later reminder goes through", asyn
   await push.runReminderTick(local(2031, 11, 24, 15, 0), capture().publish);
   assert.equal((await push.getPushSettings(user.id)).lastError, null, "a newer reminder was delivered");
 });
+
+// --- Notes to look at again (ROADMAP item 74) -----------------------------------------------------------
+
+test("notes that are due to come back are sent once a day, only the caller's own live ones", async () => {
+  const user = await newUser();
+  const theirs = await newUser();
+  const topic = await pushOn(user.id);
+  const add = async (userId: string, title: string, nextAt: Date, over: object = {}) => {
+    const note = await prisma.note.create({ data: { userId, title, content: "x", ...over } });
+    await prisma.noteResurface.create({ data: { userId, noteId: note.id, nextAt } });
+    return note.id;
+  };
+  await add(user.id, "Adam", local(2032, 3, 9, 15));
+  await add(user.id, "Diary", local(2032, 3, 9, 16), { locked: true });
+  await add(user.id, "Later", local(2032, 3, 12));
+  await add(user.id, "In the trash", local(2032, 3, 9), { deletedAt: new Date() });
+  await add(theirs.id, "Someone else's", local(2032, 3, 9));
+  const { calls, publish } = capture();
+  await push.runReminderTick(local(2032, 3, 10, 7, 59), publish);
+  assert.deepEqual(mine(calls, topic), []);
+  await push.runReminderTick(local(2032, 3, 10, 8, 1), publish);
+  await push.runReminderTick(local(2032, 3, 10, 12, 0), publish);
+  assert.deepEqual(mine(calls, topic), [{ topic, title: "Notes to look at again", body: "Adam, A locked note" }]);
+  await push.runReminderTick(local(2032, 3, 11, 8, 0), publish);
+  assert.equal(mine(calls, topic).length, 2, "still waiting the next day: said again");
+});
+
+test("with phone reminders off, a note that is due sends nothing", async () => {
+  const user = await newUser();
+  const topic = await pushOn(user.id);
+  await push.setPushSettings(user.id, { enabled: false, leadMinutes: 15, digestHour: 8, showTitles: true });
+  const note = await prisma.note.create({ data: { userId: user.id, title: "Adam", content: "x" } });
+  await prisma.noteResurface.create({ data: { userId: user.id, noteId: note.id, nextAt: local(2032, 3, 9) } });
+  const { calls, publish } = capture();
+  await push.runReminderTick(local(2032, 3, 10, 9), publish);
+  assert.deepEqual(mine(calls, topic), []);
+});

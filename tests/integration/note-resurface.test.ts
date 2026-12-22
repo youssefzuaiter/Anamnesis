@@ -120,3 +120,13 @@ test("the repository itself will not move or stop another account's schedule, wh
   assert.equal(row.on, true);
   assert.equal(row.step, 0);
 });
+
+test("whether the open note is on a schedule is told only to its owner, for a live note", async () => {
+  const u = await newUser();
+  const n = await note(u, "Open");
+  assert.deepEqual(await svc.resurfaceState(u, n.id), { on: false });
+  await svc.startResurface(u, n.id);
+  assert.deepEqual(await svc.resurfaceState(u, n.id), { on: true });
+  const trashed = await note(u, "Gone", { deletedAt: new Date() });
+  for (const [who, id] of [[await newUser(), n.id], [u, trashed.id], [u, randomUUID()], [u, "nope"], [u, { id: n.id }], [u, null]] as const) await refuses(svc.resurfaceState(who, id));
+});

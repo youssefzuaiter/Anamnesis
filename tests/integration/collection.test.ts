@@ -272,3 +272,12 @@ test("notes of the collection that are due to come back are listed, and only tho
   assert.deepEqual((await collections.dueInCollection(u, [a, b])).map((d) => d.title), ["Attention"]);
   assert.deepEqual(await collections.dueInCollection(await newUser(), [a, b, c]), []);
 });
+
+test("the revisit dates of a table are the caller's own, and only for the notes asked about", async () => {
+  const { u, a, b, c } = await setup();
+  const at = new Date("2032-03-10T09:00:00Z");
+  for (const noteId of [a, c]) await prisma.noteResurface.create({ data: { userId: u, noteId, step: 0, nextAt: at } });
+  assert.deepEqual(await collections.revisitDates(u, [a, b]), { [a]: at });
+  assert.deepEqual(await collections.revisitDates(await newUser(), [a, b, c]), {});
+  assert.deepEqual(await collections.revisitDates(u, []), {});
+});

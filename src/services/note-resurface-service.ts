@@ -47,6 +47,12 @@ export async function resurfaceStatus(userId: string, noteId: string): Promise<{
   return row ? { on: true, step: row.step, nextAt: row.nextAt } : { on: false, step: 0, nextAt: null };
 }
 
+/** For the command palette, which only has the address: refuses anything but the caller's own live note. */
+export async function resurfaceState(userId: string, noteId: unknown): Promise<{ on: boolean }> {
+  const id = await ownedLive(userId, noteId);
+  return { on: (await repo.getOne(userId, id)) !== null };
+}
+
 export const DUE_SHOWN = 3;
 export async function dueNotes(userId: string, now: Date = new Date()): Promise<{ shown: repo.DueNote[]; more: number }> {
   const [shown, total] = await Promise.all([repo.listDue(userId, now, DUE_SHOWN), repo.countDue(userId, now)]);

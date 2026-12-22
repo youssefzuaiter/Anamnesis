@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { groupWeek, propertyValue, shiftWeek, type CollectionSpec } from "@/lib/collection";
+import { isDue } from "@/lib/note-resurface";
 import type { PropertyDefinitionLike, PropertyValue } from "@/lib/note-properties";
 import { DuePill, OptionPill } from "@/components/tone-pill";
 import type { CollectionRow } from "@/services/collection-service";
@@ -21,6 +22,11 @@ function show(def: PropertyDefinitionLike, value: PropertyValue | null) {
   return String(value);
 }
 
+function Revisit({ at, now }: { at: Date | undefined; now: Date }) {
+  if (!at) return "–";
+  return isDue(at, now) ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">Now</span> : EDITED.format(at);
+}
+
 const NoteLink = ({ row }: { row: CollectionRow }) => (
   <Link href={`/notes/${row.id}`} className="font-medium text-text hover:underline">
     {row.title}
@@ -28,7 +34,9 @@ const NoteLink = ({ row }: { row: CollectionRow }) => (
   </Link>
 );
 
-export function TableView({ rows, spec, definitions }: { rows: CollectionRow[]; spec: CollectionSpec; definitions: PropertyDefinitionLike[] }) {
+/** `revisit` holds the notes someone asked to see again; the column is there only when a note in the table is one of them. */
+export function TableView({ rows, spec, definitions, revisit, now }: { rows: CollectionRow[]; spec: CollectionSpec; definitions: PropertyDefinitionLike[]; revisit: Record<string, Date>; now: Date }) {
+  const comesBack = Object.keys(revisit).length > 0;
   const columns = spec.columns.flatMap((name) => definitions.filter((d) => d.name === name));
   return (
     <div className="overflow-x-auto rounded-xl border border-border-subtle">
@@ -39,6 +47,7 @@ export function TableView({ rows, spec, definitions }: { rows: CollectionRow[]; 
             {columns.map((d) => (
               <th key={d.name} scope="col" className="px-3 py-2 font-semibold">{d.name}</th>
             ))}
+            {comesBack && <th scope="col" className="px-3 py-2 font-semibold">Due to revisit</th>}
             <th scope="col" className="px-3 py-2 font-semibold">Edited</th>
           </tr>
         </thead>
@@ -49,6 +58,7 @@ export function TableView({ rows, spec, definitions }: { rows: CollectionRow[]; 
               {columns.map((d) => (
                 <td key={d.name} className="px-3 py-2 text-text">{show(d, propertyValue(row, d))}</td>
               ))}
+              {comesBack && <td className="px-3 py-2 text-text-muted"><Revisit at={revisit[row.id]} now={now} /></td>}
               <td className="px-3 py-2 text-text-muted">{EDITED.format(row.updatedAt)}</td>
             </tr>
           ))}
