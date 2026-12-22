@@ -74,7 +74,8 @@ export function stripBlockMarker(line: string): { text: string; id: string | nul
 function headingOf(line: string): { level: number; text: string } | null {
   const match = HEADING.exec(line);
   if (!match) return null;
-  let text = match[2].trimEnd();
+  // A block id after the words (`## Plan ^plan`) names the heading for `[[Note#^plan]]`; it is not part of what a link to the heading says.
+  let text = stripBlockMarker(match[2].trimEnd()).text;
   // A closing run of #, as in `## Plan ##`, is not part of the heading.
   let end = text.length;
   while (end > 0 && text[end - 1] === "#") end--;
