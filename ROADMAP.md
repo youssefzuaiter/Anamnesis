@@ -179,6 +179,20 @@ Eight more, chosen with the owner after the numbered list ended. One at a time, 
 - [x] **60. Signature pad** (S, needs a decision). Ambiguous: (a) draw a signature with a mouse or finger on a pad and save it as a transparent PNG for forms and assignments, kept as an attachment on the account; (b) generate an email signature block for the Work area (item 56). Recommended: (a) first, drawn on a canvas in the browser, stored as a private attachment, never claimed to be a legally binding electronic signature. Ask the owner which is meant before building. **Built: (a)**, the drawn pad; (b) the email signature block is not built (see CLAUDE.md "Signature pad").
 
 
+## Follow-ups after the 61 to 67 tour (2026-12-22)
+
+Found by opening every new feature with sample data at 1280px (light and dark) and 375px. Items tagged *demo* are shown on the Design canvas, with a colour pass like the Canvas one, and approved before any code. Numbered after 67 but independent of it: they can be built before, between or after the three open pull requests (65 to 67), and 70, 71 and 74 need those merged first.
+
+- [ ] **68. Clean previews** (S). Note previews on Today, canvas cards, lists and collections show raw Markdown (`# Summary`, `> [!tip]`, `![[Note#Heading]]`). One pure helper strips headings, callout markers, embeds, wiki-link brackets, table pipes and fences for every preview, with unit tests.
+- [ ] **69. Embed of a heading that also has a block id** (S). `![[Note#Heading]]` said "not found" when the heading line also ended in `^id` (seen with one sample note; cause not yet found). Reproduce first, then make the heading match ignore a trailing `^id`.
+- [ ] **70. Canvas on a phone, and a colour pass** (M, demo, depends on 65). The toolbar stacks into four rows at 375px, the Ask button and tab bar cover the board, and the "Nothing selected" panel sits below it. Compact the toolbar, show the panel only when a card is selected, and give cards a colour by kind (note, task, image, text) and an optional colour the person picks, with the kind still said in words.
+- [ ] **71. Colour and design pass over the new features** (M, demo, depends on 62 and 67). Collections, the "Coming back today" card, the folder sync card and the properties box are all grey on grey. Coloured select options (a small fixed palette, stored with the property's options), colour for due and overdue, a calmer folder sync card (it has a heavy dark outline the other Settings cards lack), light and dark and a phone.
+- [ ] **72. Collections: drag on the board, and tabs** (L, demo, migration, depends on 62). Drag a board card to another column to change its select property (the keyboard and phone use Move buttons, as the task board does); several views of one collection as tabs (needs a stored list of views, additive).
+- [ ] **73. Canvas: add a whole collection, and export as an image** (M, depends on 65). "Add every note in this collection" as cards (capped, nothing copied); download the board as a PNG.
+- [ ] **74. Resurface: more places, and a phone alert** (M, depends on 67). A "Due to revisit" column in collection tables, "Bring this back later" in the command palette, and a push through the ntfy setup of item 45 (off unless that is configured).
+- [ ] **75. The dev "1 Issue" badge on the canvas page** (S). A red badge showed on the canvas board in `next dev`; the console held only the old logo-preload warnings, so the cause is unknown. Find it, and check whether `main` shows it too.
+- [ ] **76. Small polish** (S). The gap before "Bring this back later" in a note's toolbar; a board's "No value" column hidden while empty.
+
 ## Notion and Obsidian, combined (2026-12-22)
 
 Chosen with the owner after comparing the app with both: Obsidian's plain, linked files and ownership, plus Notion's structure. One at a time, in this order; each builds on the one before. Free and self-hosted, like everything above.
