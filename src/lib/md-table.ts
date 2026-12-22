@@ -86,7 +86,8 @@ export function parseTable(text: string): MdTable | null {
 }
 
 function cellText(value: string): string {
-  return value.replace(/\r?\n|\r/g, " ").replace(/\|/g, "\\|");
+  // A pipe becomes `\|` (what splitRow reads back); a backslash is left alone, so a cell round-trips exactly.
+  return value.replace(/\r?\n|\r/g, " ").split("|").join("\\|");
 }
 
 const DELIMITER_FOR: Record<string, string> = { left: ":--", center: ":-:", right: "--:" };
