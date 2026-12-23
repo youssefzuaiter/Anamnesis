@@ -64,7 +64,8 @@ test("editing a note records a restorable version", async ({ page }) => {
   await main(page).getByRole("button", { name: /^edit$/i }).click();
   await page.fill('textarea[name="content"]', "Overwritten by accident.");
   await main(page).getByRole("button", { name: /save changes/i }).click();
-  await expect(main(page)).toContainText(/saved/i);
+  // The whole message: help text on this page also says "saved", so a looser match passes before the save has ended.
+  await expect(main(page).getByText("Saved and re-indexed.")).toBeVisible();
 
   await page.goto(`${noteUrl}/history`);
   expect(await mainText(page)).toContain("restore");
