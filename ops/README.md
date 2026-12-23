@@ -85,6 +85,8 @@ A migration must leave the **previous** release working. Otherwise a rollback pu
 
 `ops/backup.sh` runs nightly at 03:15 if you installed the launchd jobs, and always immediately before a deploy.
 
+**If the Mac is switched off at 03:15**, macOS skips that run for good (it only catches up after sleep). So the updater, which runs every five minutes, also runs `ops/catch-up.sh`: when the newest backup is more than 25 hours old it makes one, and when the weekly check has not run through it for 8 days it runs that. A failed backup is tried again after 6 hours. Look in `ops/state/update.log` for "missed".
+
 - **Written to** `~/anamnesis-backups/anamnesis-<UTC timestamp>/`, outside the repository, owner-only.
 - **Contains** `database.dump` (a full Postgres dump), `attachments.tar` (the uploaded files, which live on disk and not in the database), `counts.txt` (row counts at that moment), `manifest.json` and `SHA256SUMS`.
 - **Kept**: everything from the last 7 days, the newest of each of the last 4 weeks, the newest of each of the last 6 months, and always at least the 3 newest.

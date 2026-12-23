@@ -1540,6 +1540,23 @@ against the opposite system setting, with no overflow at 375px). **Not done:** t
 for a missing item, because the page's metadata wins; an `error.tsx` for a page that fails. **Not run locally:** `pnpm build`, the whole e2e
 suite, the evals and the container rehearsal; CI runs them.
 
+### Backups on a Mac that is switched off at night
+
+Found on 2026-12-23 while checking the live app before an update: its newest backup was from 7 December, 16 days old, and the weekly check had never run.
+launchd runs a missed calendar job after *sleep*, not after a shutdown, and this Mac is shut down most nights. The watcher (item 29) had raised the
+alert, but no phone was subscribed to hear it.
+
+- **`ops/catch-up.sh`**, called by `ops/update.sh` every five minutes, before the registry is asked (so being offline does not skip it) and never
+  while a deploy holds the lock. It lives there, not in a new launchd job, because a deploy checks out its own `ops/`: an installed Mac gets it
+  without running the installer again.
+- **What is due** is `dueJobs` in `ops/catch-up.mjs` (pure): a backup over 25 hours old or missing, retried after 6 hours if it fails (each failure
+  alerts); the weekly check after 8 days. A date in the future (the clock moved) counts as due. With the database down nothing is recorded, so it is
+  tried again as soon as Docker is up. A failed backup is not followed by the check.
+- The Sunday 04:30 job does not write the catch-up's record, so a Mac that is on all week runs the check about twice a week. It is cheap and safe.
+
+**Tests.** 10 unit (`catch-up.test.ts`; four run the real script with stand-ins for docker and the two jobs). **Not run:** the real backup through
+`catch-up.sh` against a live database, before the first release that carries it.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex
