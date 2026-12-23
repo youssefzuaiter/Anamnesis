@@ -60,7 +60,8 @@ async function addTask(page: Page, title: string, project: string, due?: string)
 
 /** A project with the given tasks, opened as a board. Returns its list address and the project's title. */
 async function projectWith(page: Page, label: string, titles: string[]) {
-  const project = `${label} ${Date.now()}`;
+  // "project" keeps it apart from a task named from the same clock: addTask looks for the task's title on a page that also lists projects.
+  const project = `${label} project ${Date.now()}`;
   const url = await makeProject(page, project);
   for (const title of titles) await addTask(page, title, project);
   await page.goto(`${url}?view=board`);
