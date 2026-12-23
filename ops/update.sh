@@ -27,6 +27,9 @@ main() {
   # A deploy already in progress is not an error; the next run will look again.
   if lock_held_by_other; then exit 0; fi
 
+  # Before the registry is asked, so being offline does not skip it.
+  "$OPS_DIR/catch-up.sh" || log "the missed-backup check did not run"
+
   local remote current failed
   # The digest is read from the report's "Digest:" line rather than with
   # --format, which not every buildx honours. It is the same value the registry
