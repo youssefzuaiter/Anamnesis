@@ -147,9 +147,10 @@ test("a note changed elsewhere since says so before the older text replaces it",
   await other.context().close();
   await page.goto(url);
   await notice(page, "Unsaved text").getByRole("button", { name: "Continue editing" }).click();
-  await expect(notice(page, "Unsaved text")).toContainText("The note has been changed since.");
+  const changed = page.getByRole("region", { name: "Changed somewhere else" });
+  await expect(changed).toContainText("First, from the other device.");
   page.once("dialog", (dialog) => void dialog.accept());
-  await notice(page, "Unsaved text").getByRole("button", { name: "Discard it" }).click();
+  await changed.getByRole("button", { name: "Use the newer version" }).click();
   await expect(content(page)).toHaveValue("First, from the other device.");
 });
 

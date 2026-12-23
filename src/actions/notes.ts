@@ -4,12 +4,11 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/session";
-import { type ApiResponse, ok, fail, toApiResponse } from "@/lib/api-response";
+import { AppError, type ApiResponse, ok, fail, toApiResponse } from "@/lib/api-response";
 import * as noteService from "@/services/note-service";
 import { extractPdfText } from "@/lib/pdf";
 import { noteContent } from "@/lib/note-text";
-
-const MAX_TAGS = 12;
+import { parseTags } from "@/lib/note-draft";
 
 const emptyToNull = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? null : value;
@@ -20,16 +19,7 @@ const noteSchema = z.object({
   tags: z
     .string()
     .default("")
-    .transform((raw) =>
-      [
-        ...new Set(
-          raw
-            .split(",")
-            .map((tag) => tag.trim().toLowerCase())
-            .filter(Boolean),
-        ),
-      ].slice(0, MAX_TAGS),
-    ),
+    .transform(parseTags),
   isFavorite: z.union([z.literal("on"), z.null()]).transform((v) => v === "on"),
   projectId: z.preprocess(
     emptyToNull,
@@ -78,6 +68,9 @@ export async function createNoteAction(
   redirect(`/notes/${noteId}`);
 }
 
+/** The version the editor started from (`fingerprint`). A form without one is saved unchecked, as before ROADMAP 78. */
+const baseSchema = z.string().min(1).max(64).optional();
+
 export async function updateNoteAction(
   noteId: string,
   _prevState: ApiResponse<null> | null,
@@ -85,11 +78,15 @@ export async function updateNoteAction(
 ): Promise<ApiResponse<null>> {
   const parsed = parseForm(formData);
   if (!parsed.success) return fail("VALIDATION_ERROR", firstIssue(parsed.error));
+  const base = baseSchema.safeParse(formData.get("base") ?? undefined);
+  if (!base.success) return fail("VALIDATION_ERROR", "Please reload the note and try again.");
 
   try {
     const userId = await requireUserId();
-    await noteService.updateNote(userId, noteId, parsed.data);
+    await noteService.updateNote(userId, noteId, parsed.data, base.data);
   } catch (error) {
+    // The page comes back with the answer, so the editor has the newer version to show.
+    if (error instanceof AppError && error.code === "CONFLICT") revalidatePath(`/notes/${noteId}`);
     return toApiResponse(error);
   }
 

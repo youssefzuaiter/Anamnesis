@@ -19,7 +19,8 @@ import { BlockMenu, optionId } from "@/components/block-menu";
 import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
-import { fingerprint, newPlace, sameFields, type DraftFields } from "@/lib/note-draft";
+import { NoteConflict } from "@/components/note-conflict";
+import { changedFields, fieldsOf, fingerprint, newPlace, sameFields, type DraftFields } from "@/lib/note-draft";
 import {
   draftTime,
   dropDraft,
@@ -60,6 +61,8 @@ type NoteEditorProps<T> = {
 
 /** Typing has to stop for this long before the text is kept, so a long note is not written out on every key. */
 const KEEP_AFTER_MS = 500;
+
+const EMPTY: DraftFields = { title: "", content: "", tags: "", isFavorite: false, projectId: null, courseId: null };
 
 /** Not `crypto.randomUUID`, which only exists on https and localhost. */
 function uniquePlace(): string {
@@ -108,18 +111,11 @@ export function NoteEditor<T>({
   onDelete,
   draft,
 }: NoteEditorProps<T>) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, saving] = useActionState(action, null);
 
   // The saved note as this editor last knew it. An existing note's editor is only ever mounted by a click, so its
   // draft can be read on the first render; a new note's page comes from the server, so there it is offered instead.
-  const [baseline, setBaseline] = useState<DraftFields>(() => ({
-    title: initial?.title ?? "",
-    content: initial?.content ?? "",
-    tags: initial?.tags.join(", ") ?? "",
-    isFavorite: initial?.isFavorite ?? false,
-    projectId: initial?.projectId ?? null,
-    courseId: initial?.courseId ?? null,
-  }));
+  const [baseline, setBaseline] = useState<DraftFields>(() => (initial ? fieldsOf(initial) : EMPTY));
   const [opened] = useState(() => {
     const found = draft.noteId === null ? null : loadDraft(draft.owner, draft.noteId);
     return found && !sameFields(found.fields, baseline) ? found : null;
@@ -165,6 +161,31 @@ export function NoteEditor<T>({
       setBase(fingerprint(sent));
       setRestored(null);
     }
+  }
+
+  // The version that is saved now, when it is not the one this text was typed over: found when a draft was opened, or
+  // when the server refused a save (its answer brings the page's new `initial` with it).
+  const refusal = state !== null && !state.success && state.error.code === "CONFLICT" ? state : null;
+  const newest = initial ? fieldsOf(initial) : null;
+  const newer = newest && (refusal || restored?.stale) && fingerprint(newest) !== base ? newest : null;
+  const form = useRef<HTMLFormElement>(null);
+  const baseField = useRef<HTMLInputElement>(null);
+
+  /** Saves over the version on screen, and only that one: if another has arrived since, the server asks again. */
+  function saveMine() {
+    if (!newer || !baseField.current) return;
+    baseField.current.value = fingerprint(newer);
+    form.current?.requestSubmit();
+    baseField.current.value = base;
+  }
+
+  function takeNewer() {
+    if (!newer || (dirty && !confirm("Use the newer version? What you typed here is discarded and cannot be brought back."))) return;
+    setBaseline(newer);
+    setBase(fingerprint(newer));
+    setRestored(null);
+    show(newer);
+    contentRef.current?.focus();
   }
 
   const latest = useRef({ fields, dirty, base, place: draftPlace, creating: false });
@@ -425,14 +446,24 @@ export function NoteEditor<T>({
           You began <strong>{offer.fields.title.trim() || "an untitled note"}</strong> on {draftTime(offer.at)} and did not create it.
         </DraftNotice>
       )}
-      {restored && dirty && (
+      {newer && (
+        <NoteConflict
+          refusal={refusal}
+          newer={newer}
+          changed={changedFields(fields, newer)}
+          saving={saving}
+          onSaveMine={saveMine}
+          onUseNewer={takeNewer}
+        />
+      )}
+      {restored && dirty && !newer && (
         <DraftNotice label="Unsaved text" actions={<DraftButton onClick={discardRestored}>Discard it</DraftButton>}>
           This is your unsaved text from {draftTime(restored.at)}.
-          {restored.stale && " The note has been changed since. Saving replaces that newer text, which History keeps."}
         </DraftNotice>
       )}
 
       <form
+        ref={form}
         action={formAction}
         onSubmit={() => setSent(fields)}
         onChange={(event) => {
@@ -442,6 +473,7 @@ export function NoteEditor<T>({
         }}
         className="flex flex-col gap-4"
       >
+        {initial && <input ref={baseField} type="hidden" name="base" value={base} readOnly />}
         {templatePicker && (
           <TemplatePicker
             templates={NOTE_TEMPLATES}
@@ -590,7 +622,7 @@ export function NoteEditor<T>({
           <CourseSelect key={`course-${epoch}`} courses={courses} defaultValue={picks.courseId} />
         </div>
 
-        {state && !state.success && (
+        {state && !state.success && (!refusal || newer) && (
           <p
             role="alert"
             className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger"

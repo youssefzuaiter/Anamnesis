@@ -1597,7 +1597,26 @@ Text typed into the note editor and not saved is kept in `localStorage` and offe
 - The project and course selects are uncontrolled and React resets them after every action; `epoch` is their `key`, so they come back with the
   person's choice.
 
-**Tests.** 7 unit (`note-draft.test.ts`), 13 browser (`note-drafts.spec.ts`, two of them with two tabs).
+**Tests.** 7 unit (`note-draft.test.ts`, before item 78 added its own), 13 browser (`note-drafts.spec.ts`, two of them with two tabs).
+
+### A save over a newer version (ROADMAP 78)
+
+Two devices or tabs could hold the same note; the last save replaced the other without a word. The editor now sends `base`, the `fingerprint` of the
+version its text was typed over (the one a draft already carries), and `updateNote(…, base)` refuses with `CONFLICT` when the stored note is another.
+
+- **A fingerprint, not `updatedAt`**: setting a property also moves `updatedAt`, and is not a reason to stop someone. No migration.
+- **The check and the write are one step**: the write also requires the `updatedAt` that was just read. If it lost that race it looks again, so of
+  several saves at the same moment one wins and the rest are told.
+- **Saving what is already stored is never a conflict** (the save arrived, its answer did not).
+- **"Save mine instead" sends the fingerprint of the version on screen**, not a "force" flag, so a third version that arrives meanwhile is asked about too.
+- The action revalidates the note's page on `CONFLICT`; the newer version reaches the editor as its new `initial`. It is shown as plain text.
+- `MAX_TAGS` and `parseTags` live in `lib/note-draft.ts` and are used by the action too: if the two disagreed on how tags are stored, a person's own
+  next save would look like someone else's change.
+- **`base` is optional.** The app's own writes (restore, merge, link suggestions, folder sync, assistant) read just before they write and leave it out.
+  Locked notes have their own editor and are **not** covered; nor are tasks and events.
+- History keeps title and text only, so when just the tags, project, course or favorite differ, the warning says those are replaced for good.
+
+**Tests.** 3 unit, 6 integration (`note-conflict.test.ts`), 4 browser (`note-conflict.spec.ts`).
 
 ## Layout gotcha
 
