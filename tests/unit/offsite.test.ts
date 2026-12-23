@@ -207,6 +207,21 @@ test("an encryption that fails leaves no file behind and says so; the backups ar
   assert.ok(existsSync(path.join(b.dir, "database.dump")));
 });
 
+test("the script's own shell creates the copy, not age: a scheduled job on macOS may only rename what its shell created in iCloud Drive", { skip }, () => {
+  const { backups, dest, env } = setup();
+  backup(backups, "20261020T031500Z");
+  // A stand-in that notes how it was called, then does the real work.
+  const bin = temp("bin");
+  const seen = path.join(bin, "args");
+  const real = spawnSync("which", ["age"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(path.join(bin, "age"), `#!/bin/sh\necho "$@" >> "${seen}"\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  const result = run(OFFSITE, [], { ...env, PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(result.status, 0, result.all);
+  assert.equal(copies(dest).length, 1);
+  assert.doesNotMatch(readFileSync(seen, "utf8"), /(^|\s)(-o|--output)/m);
+  assert.equal(statSync(path.join(dest, copies(dest)[0])).mode & 0o777, 0o600);
+});
+
 test("old copies are pruned by the same policy, and nothing else in the folder is touched", { skip }, () => {
   const { backups, dest, env } = setup();
   const day = (n: number) => {
