@@ -21,9 +21,13 @@ allowBuilds:
 # injection on Windows, patched in 7.1.0) is forced to 7.1.2.
 # 2026-12-22 (alert 24): prisma's CLI pins mysql2 3.24.4 exactly (an SQL injection under MySQL's NO_BACKSLASH_ESCAPES mode, patched in 3.25.0).
 # This app only talks to Postgres and never loads it, so nothing was exposed. Remove once prisma asks for 3.25.0 or later.
+# 2026-12-23 (alerts 25 to 30): domutils up to 4.0.2 is slow or overflows on deeply nested pages, patched only from 4.1.0. linkedom (the web
+# clipper's document) still asks for htmlparser2 10, the one thing holding domutils 3, which has no patched release. It is given the
+# htmlparser2 12 the clipper already parses with. Remove once linkedom asks for 12 itself.
 overrides:
   katex: 0.19.1
   effect: 3.22.1
   "minimatch@10": 11.0.10
   "cross-spawn@7": 7.1.2
   mysql2: 3.25.0
+  "linkedom>htmlparser2": 12.0.0
