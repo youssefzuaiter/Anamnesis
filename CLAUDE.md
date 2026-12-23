@@ -1503,6 +1503,28 @@ ROADMAP item 74 (*M*, not a demo entry: built from the roadmap sentence and look
 - **Found while checking:** a message left in the palette when it was closed with the shortcut (fixed, tested), and a status line that was `display: none` while empty, which a screen reader can miss.
 - **Not done:** a message sent through a real ntfy or seen on a phone (the transport is item 19's, unchanged); the Settings card's new wording looked at (it shows only where ntfy is configured); `pnpm build`, the whole e2e suite, the evals and the container rehearsal (CI runs them).
 
+### The theme on a page React rebuilds, and an even toolbar
+
+ROADMAP items 75 and 76 (*S* each). The red "1 Issue" badge in `next dev` was a real fault, not noise. A page that calls `notFound()` (a note,
+board or collection that does not exist) is rebuilt whole by React in the browser. The theme script was rendered by the root layout, and a script
+React renders in the browser never runs: React logged "Encountered a script tag while rendering React component" (the badge), and `<html>` came
+back **without `data-theme`**, so with none of the theme's colours. An unknown address (`/nowhere`) and ordinary pages were not affected.
+
+- **`components/theme-script.tsx`** puts the script in the server's HTML through `useServerInsertedHTML` (the Next guide "Preventing flash before
+  hydration"), in `<head>`, once, with the request's CSP nonce, and sets the theme again in a layout effect whenever the layout mounts.
+- **`lib/theme-dom.ts`** holds the browser half (`readPreference`, `applyTheme`), shared with the theme switch. The inline script still repeats
+  the rule by hand, since it cannot import.
+- **Toolbar.** The gap before "Bring this back later" was 20px against 8px: New card's empty status line kept its own gap. It stays on the page,
+  so a message is announced, and takes room only when it has text.
+
+**Tests.** 3 browser (`theme.spec.ts`: missing pages keep the chosen light or dark theme against the opposite system setting and log no error; the
+theme is set with every script file blocked) and 1 in `resurface.spec.ts` (even gaps). Each failed before its fix, except the blocked-scripts one,
+which guards what already worked. Removing the effect, and removing the inserted script, were each caught.
+
+**Not done:** a page of our own for something missing: Next's built-in 404 takes its background from the system setting, not from the theme chosen
+in the app. **Not measured:** whether the production build lost the theme too. **Not run locally:** `pnpm build`, the whole e2e suite, the evals
+and the container rehearsal; CI runs them.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

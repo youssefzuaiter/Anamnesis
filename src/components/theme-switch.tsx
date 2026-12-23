@@ -2,12 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/icons";
-import {
-  THEME_STORAGE_KEY,
-  parseThemePreference,
-  resolveTheme,
-  type ThemePreference,
-} from "@/lib/theme";
+import { THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
+import { SYSTEM_QUERY, applyTheme, readPreference } from "@/lib/theme-dom";
 
 const OPTIONS: { value: ThemePreference; label: string; icon: IconName }[] = [
   { value: "system", label: "System", icon: "monitor" },
@@ -18,25 +14,6 @@ const OPTIONS: { value: ThemePreference; label: string; icon: IconName }[] = [
 // A same-tab change is announced with this event, since the `storage` event
 // only fires in other tabs.
 const CHANGE_EVENT = "anamnesis-theme-change";
-const SYSTEM_QUERY = "(prefers-color-scheme: dark)";
-
-function readPreference(): ThemePreference {
-  try {
-    return parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY));
-  } catch {
-    // Storage can be blocked (private windows, site data cleared). The theme
-    // then simply follows the system, which is what it does by default.
-    return "system";
-  }
-}
-
-function applyTheme(preference: ThemePreference) {
-  const systemDark = window.matchMedia(SYSTEM_QUERY).matches;
-  document.documentElement.setAttribute(
-    "data-theme",
-    resolveTheme(preference, systemDark),
-  );
-}
 
 function choose(preference: ThemePreference) {
   try {

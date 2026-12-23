@@ -190,8 +190,8 @@ Found by opening every new feature with sample data at 1280px (light and dark) a
 - [x] **72. Collections: drag on the board, and tabs** (L, demo, migration, depends on 62). Drag a board card to another column to change its select property (the keyboard and phone use Move buttons, as the task board does); several views of one collection as tabs (needs a stored list of views, additive).
 - [x] **73. Canvas: add a whole collection, and export as an image** (M, depends on 65). "Add every note in this collection" as cards (capped, nothing copied); download the board as a PNG.
 - [x] **74. Resurface: more places, and a phone alert** (M, depends on 67). A "Due to revisit" column in collection tables, "Bring this back later" in the command palette, and a push through the ntfy setup of item 45 (off unless that is configured).
-- [ ] **75. The dev "1 Issue" badge on the canvas page** (S). A red badge showed on the canvas board in `next dev`; the console held only the old logo-preload warnings, so the cause is unknown. Find it, and check whether `main` shows it too.
-- [ ] **76. Small polish** (S). The gap before "Bring this back later" in a note's toolbar; a board's "No value" column hidden while empty (the empty-column half is done, in 71's pull request; the gap before "Bring this back later" is not).
+- [x] **75. The dev "1 Issue" badge on the canvas page** (S). A red badge showed on the canvas board in `next dev`; the console held only the old logo-preload warnings, so the cause is unknown. Find it, and check whether `main` shows it too.
+- [x] **76. Small polish** (S). The gap before "Bring this back later" in a note's toolbar; a board's "No value" column hidden while empty (the empty-column half is done, in 71's pull request; the gap before "Bring this back later" is not).
 
 ## Notion and Obsidian, combined (2026-12-22)
 

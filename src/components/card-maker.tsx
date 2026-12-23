@@ -197,7 +197,7 @@ export function CardMaker({ noteId }: { noteId: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center">
         <button
           type="button"
           onMouseDown={keepSelection}
@@ -206,7 +206,8 @@ export function CardMaker({ noteId }: { noteId: string }) {
         >
           New card
         </button>
-        <p role="status" className="text-xs text-text-muted">
+        {/* Always on the page, so a message is announced; it takes room only when it says something. */}
+        <p role="status" className={`text-xs text-text-muted ${status ? "ml-3" : ""}`}>
           {status}
         </p>
       </div>

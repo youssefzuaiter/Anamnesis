@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Lora, Geist_Mono } from "next/font/google";
+import { ThemeScript } from "@/components/theme-script";
 import "./globals.css";
 
 // The interface face. Chosen for dense productivity screens: open apertures
@@ -36,11 +37,6 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before the first paint, so a reader who chose dark never sees a flash of
-// the light theme. It mirrors resolveTheme() in src/lib/theme.ts, which it
-// cannot import: this is a plain script in the document head.
-const THEME_SCRIPT = `(function(){var t="system";try{var v=localStorage.getItem("anamnesis-theme");if(v==="light"||v==="dark")t=v;}catch(e){}var dark=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",dark?"dark":"light");})();`;
-
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // The per-request nonce from src/proxy.ts. Reading it makes every page render per request, which a nonce needs.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -50,10 +46,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${ui.variable} ${reading.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
-      <body className="font-sans min-h-full flex flex-col">{children}</body>
+      <body className="font-sans min-h-full flex flex-col">
+        <ThemeScript nonce={nonce} />
+        {children}
+      </body>
     </html>
   );
 }

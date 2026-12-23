@@ -2,7 +2,7 @@
  * Which appearance the interface uses. `system` follows the operating system
  * and is the default; `light` and `dark` override it on this browser.
  *
- * Pure on purpose: the page's first-paint script (src/app/layout.tsx) and the
+ * Pure on purpose: the page's first-paint script (src/components/theme-script.tsx) and the
  * switch component both use these rules, and this file is what the unit tests
  * check. The script inlines the same logic, since it cannot import from here.
  */

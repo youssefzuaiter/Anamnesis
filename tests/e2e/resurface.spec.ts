@@ -123,3 +123,14 @@ test("a collection's table shows when its notes come back, only if one does", as
   await page.reload();
   await expect(table.getByRole("row", { name: title })).toContainText("Now");
 });
+
+test("the buttons in a note's toolbar are evenly spaced", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/notes/${noteId}`);
+  const bar = page.getByRole("group", { name: "Note actions" });
+  const box = async (name: RegExp) => (await bar.getByRole("button", { name }).boundingBox())!;
+  const [lock, card, later] = [await box(/^Lock/), await box(/^New card$/), await box(/^Bring this back later$/)];
+  const first = card.x - (lock.x + lock.width);
+  const second = later.x - (card.x + card.width);
+  expect(Math.abs(first - second), `gaps of ${first}px and ${second}px`).toBeLessThan(1);
+});
