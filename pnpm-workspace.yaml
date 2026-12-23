@@ -19,8 +19,11 @@ allowBuilds:
 # 2026-12-03 (alerts 18, 19, 20, all reached only through eslint, development only): 11.0.1 is itself inside two newer minimatch advisories
 # (quadratic compile time in 11.0.0 to 11.0.6, escape() in 7.4.0 to 11.0.7), so that override moved to 11.0.10; cross-spawn 7.0.6 (command
 # injection on Windows, patched in 7.1.0) is forced to 7.1.2.
+# 2026-12-22 (alert 24): prisma's CLI pins mysql2 3.24.4 exactly (an SQL injection under MySQL's NO_BACKSLASH_ESCAPES mode, patched in 3.25.0).
+# This app only talks to Postgres and never loads it, so nothing was exposed. Remove once prisma asks for 3.25.0 or later.
 overrides:
   katex: 0.19.1
   effect: 3.22.1
   "minimatch@10": 11.0.10
   "cross-spawn@7": 7.1.2
+  mysql2: 3.25.0
