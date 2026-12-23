@@ -46,6 +46,7 @@ export default async function NewNotePage({
       <NoteEditor
         action={createNoteAction}
         submitLabel="Create note"
+        draft={{ owner: userId, noteId: null }}
         projects={projects}
         courses={courses}
         templatePicker={{ initialTemplateId: template.id }}

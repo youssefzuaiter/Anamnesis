@@ -4,6 +4,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { lockNoteAction } from "@/actions/note-lock";
 import { MIN_PASSWORD, type LockVia } from "@/lib/note-lock";
+import { forgetDrafts } from "@/lib/note-draft-store";
 import { Icon } from "@/components/icons";
 import { PasswordGenerator } from "@/components/password-generator";
 
@@ -68,6 +69,7 @@ export function LockButton({ noteId, title, blocked }: { noteId: string; title: 
       try {
         const response = await lockNoteAction(noteId, password, how);
         if (!response.success) return void setError(response.error.message);
+        forgetDrafts(noteId);
         setPassword("");
         setAgain("");
         setRecoveryKey(response.data.recoveryKey);

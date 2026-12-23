@@ -204,3 +204,23 @@ Chosen with the owner after comparing the app with both: Obsidian's plain, linke
 - [x] **65. Canvas** (L, demo). A free-form board where notes, tasks and images are cards joined by lines. Cards point at the real thing (nothing copied); an image card points at an image already attached to a note. See CLAUDE.md "Canvas".
 - [x] **66. Obsidian folder sync** (L, security). Keep a folder of Markdown files in step with the app (the export exists; this is import and watch), with a preview before anything is written.
 - [x] **67. Notes that resurface on a schedule, and "ask this collection"** (M, model). Spaced reminders for ideas, and a scoped assistant over one collection.
+
+## Everyday use and scale (2026-12-23)
+
+Chosen with the owner from a survey of what the app still lacks. All free and self-hosted. Suggested order: 77, 78, 80, then 81 and 88.
+
+- [x] **77. Autosave and draft recovery** (M, security). Closing a tab while editing a note lost the text with no warning. Unsaved text is kept in the browser and offered back; Save still decides what the note says. See CLAUDE.md "Drafts of unsaved text".
+- [ ] **78. Warn when a note was changed elsewhere** (S). The last save silently replaces the other one, and the older text is only in History. Say so before saving, and offer both. (77 already says it for a restored draft.)
+- [ ] **79. A proper error page** (S). There is no `error.tsx`, `global-error.tsx` or `loading.tsx`: a failure shows the framework's page. Say what happened, with "Try again".
+- [ ] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
+- [ ] **81. Paste or drop an image into a note** (M, security). Goes through the existing attachment checks and writes the Markdown for it.
+- [ ] **82. Live preview beside the text** (M, demo). The rendered note next to the editor on a wide screen, a switch on a phone.
+- [ ] **83. First-run guide with sample data** (M, demo). A short tour and a removable sample workspace for a new account.
+- [ ] **84. Simpler menu** (S, demo). Hide the pages you do not use; they stay reachable from the command palette.
+- [ ] **85. Better assistant search** (M, model). Exact words plus meaning; today it is vectors only (`src/lib/vector.ts`). Measure on real questions before and after.
+- [ ] **86. FSRS card scheduling** (M, migration). Beside SM-2, switched on by the owner, with existing cards carried over.
+- [ ] **87. OCR for photos and scans** (M, model). Local only, so the text can be searched and cited.
+- [ ] **88. Test with 10,000 notes, then fix what is slow** (M, migration?). Many lists read every row and text search has no index. Measure first.
+- [ ] **89. Make the tests reliable** (M). 4 of the last 20 `main` runs failed; the two traced were mistakes in the tests.
+- [ ] **90. Automatic accessibility checks** (S). axe over the main pages, in both themes, in CI.
+- [ ] **91. Offline use on the phone** (L, demo, security). Later: there is no service worker, on purpose, until what may be stored on the device is decided.
