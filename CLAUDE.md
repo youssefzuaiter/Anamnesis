@@ -1557,6 +1557,21 @@ alert, but no phone was subscribed to hear it.
 **Tests.** 10 unit (`catch-up.test.ts`; four run the real script with stand-ins for docker and the two jobs). **Not run:** the real backup through
 `catch-up.sh` against a live database, before the first release that carries it.
 
+### Off-site copies in iCloud Drive from a scheduled job
+
+Found on 2026-12-23, the day the owner turned the copies on (`OFFSITE_DIR` is a folder in iCloud Drive): by hand every copy worked, from the
+launchd backup job `mv` was refused with "Operation not permitted" and no copy was finished. Measured with throwaway launchd jobs: the job's shell
+may create files there and rename or delete the ones **its shell** created, also from a later job; a file created by `age -o` could not be renamed;
+`ls` and `cat` of other programs' files are refused, while `stat` works and `node` can list and delete.
+
+- **`ops/offsite.sh` redirects `age`'s output (`> "$tmp"`)**, so the shell creates the file. Do not turn it back into `-o`.
+- Listing the folder belongs in `node` (`retention.mjs` does it), not `ls` or `find`. The `find` that clears day-old `.incomplete-*` files is
+  therefore likely to do nothing from the job (not run); it only matters after a killed run, and those files are never taken for copies.
+- A new step that touches that folder has to be tried **as a launchd job**; a terminal has rights the job does not.
+
+**Tests.** 1 unit (`offsite`: `age` is never given an output file). The real script was run as a launchd job against a temporary iCloud folder:
+copied, renamed, pruned old copies (also ones made outside the job), `--check` passed.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

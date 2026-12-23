@@ -91,7 +91,9 @@ while IFS= read -r backup; do
   # Named for this process, so two runs at once (the nightly backup and a pre-deploy one) never write the
   # same file; each finishes with its own whole file and the later rename replaces the earlier copy.
   tmp="$dir/.incomplete-$name.$$.tar.age"
-  if ! tar -C "$BACKUP_DIR" -cf - "$name" | age -r "$recipient" -o "$tmp"; then
+  # The redirect matters: macOS lets a scheduled job rename in iCloud Drive only what its own shell created,
+  # so with `age -o` the rename below is refused ("Operation not permitted").
+  if ! tar -C "$BACKUP_DIR" -cf - "$name" | age -r "$recipient" > "$tmp"; then
     if command -v node >/dev/null 2>&1; then
       node "$OPS_DIR/watch.mjs" --notify "Anamnesis: an off-site copy failed" \
         "An encrypted copy could not be written. The local backups are fine; see ops/state/backup.log." >&2 || true
