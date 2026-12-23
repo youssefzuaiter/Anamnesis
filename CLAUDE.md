@@ -1521,9 +1521,24 @@ back **without `data-theme`**, so with none of the theme's colours. An unknown a
 theme is set with every script file blocked) and 1 in `resurface.spec.ts` (even gaps). Each failed before its fix, except the blocked-scripts one,
 which guards what already worked. Removing the effect, and removing the inserted script, were each caught.
 
-**Not done:** a page of our own for something missing: Next's built-in 404 takes its background from the system setting, not from the theme chosen
-in the app. **Not measured:** whether the production build lost the theme too. **Not run locally:** `pnpm build`, the whole e2e suite, the evals
+**Not measured:** whether the production build lost the theme too. **Not run locally:** `pnpm build`, the whole e2e suite, the evals
 and the container rehearsal; CI runs them.
+
+### A page for something that is not there
+
+Agreed with the owner after item 75 (no roadmap number). `notFound()` and unknown addresses showed Next's built-in 404: no way back, and a
+background taken from the system setting instead of the theme chosen in the app.
+
+- **`(dashboard)/not-found.tsx`** is shown inside the app, with its navigation; **`app/not-found.tsx`** covers an address that is no page at all and
+  stands alone, since the visitor may be signed out. Both render `components/missing-page.tsx`. The status stays 404.
+- **The way back** is the item's own list, from the address (`sectionFor` in `lib/missing-page.ts`, over `NAV_GROUPS`, so a new section is covered by
+  being in the sidebar), or Today. "Open the trash" is offered only for the kinds in `TRASH_KINDS`.
+- **The words are the same** for deleted, never existed and another account's, so the page does not say which.
+
+**Tests.** 3 unit (`missing-page`), 3 browser (`missing-page.spec.ts`: the 404 status, the way back and the navigation; signed in and out; the theme
+against the opposite system setting, with no overflow at 375px). **Not done:** the browser tab keeps the page's own title ("Note · Anamnesis")
+for a missing item, because the page's metadata wins; an `error.tsx` for a page that fails. **Not run locally:** `pnpm build`, the whole e2e
+suite, the evals and the container rehearsal; CI runs them.
 
 ## Layout gotcha
 
