@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearDraftsToSignOut } from "@/lib/note-draft-store";
 import { revokeOtherSessionsAction, revokeSessionAction, signOutEverywhereAction } from "@/actions/sessions";
 
 const button =
@@ -55,6 +56,7 @@ export function SessionsCard({ sessions }: { sessions: SessionRow[] }) {
   const endAll = () =>
     run(async () => {
       if (!window.confirm("Sign out everywhere, this device included? You will have to sign in again.")) return;
+      if (!clearDraftsToSignOut()) return;
       await signOutEverywhereAction();
     });
 

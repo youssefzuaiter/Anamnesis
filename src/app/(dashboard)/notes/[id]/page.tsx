@@ -200,6 +200,15 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
         {/* The note is one raised page, so where it stops is plain to see. */}
         <div className="rounded-2xl border border-border-subtle bg-surface p-5 shadow-card sm:p-8 print:border-0 print:p-0 print:shadow-none">
           <NoteView
+            draft={{ owner: userId, noteId: note.id }}
+            saved={{
+              title: note.title,
+              content: note.content,
+              tags: note.tags.join(", "),
+              isFavorite: note.isFavorite,
+              projectId: note.projectId,
+              courseId: note.courseId,
+            }}
             header={
               <>
                 <h1 className="break-words text-[26px] font-bold leading-tight text-text sm:text-[32px]">
@@ -247,6 +256,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
               <NoteEditor
                 action={updateThisNote}
                 submitLabel="Save changes"
+                draft={{ owner: userId, noteId: note.id }}
                 projects={projects}
                 courses={courses}
                 initial={{

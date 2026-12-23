@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useLayoutEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import type { ApiResponse } from "@/lib/api-response";
 import type { ProjectOption } from "@/lib/domain";
@@ -18,6 +18,19 @@ import { TemplatePicker } from "@/components/template-picker";
 import { BlockMenu, optionId } from "@/components/block-menu";
 import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
+import { DraftButton, DraftNotice } from "@/components/draft-notice";
+import { fingerprint, newPlace, sameFields, type DraftFields } from "@/lib/note-draft";
+import {
+  draftTime,
+  dropDraft,
+  forgetDrafts,
+  keepDraft,
+  loadDraft,
+  newestNewPlace,
+  openDrafts,
+  setUnkeptText,
+  subscribeDrafts,
+} from "@/lib/note-draft-store";
 import { findTableAt, newTable, serializeTable, type MdTable } from "@/lib/md-table";
 
 type EditorAction<T> = (
@@ -41,7 +54,18 @@ type NoteEditorProps<T> = {
   /** Only the create form passes this; editing an existing note has no templates. */
   templatePicker?: { initialTemplateId: string };
   onDelete?: () => Promise<void>;
+  /** Whose unsaved text this is, and which note it belongs to (null: one not created yet). */
+  draft: { owner: string; noteId: string | null };
 };
+
+/** Typing has to stop for this long before the text is kept, so a long note is not written out on every key. */
+const KEEP_AFTER_MS = 500;
+
+/** Not `crypto.randomUUID`, which only exists on https and localhost. */
+function uniquePlace(): string {
+  if (typeof window === "undefined") return "";
+  return newPlace([...crypto.getRandomValues(new Uint32Array(3))].map((part) => part.toString(36)).join(""));
+}
 
 function SaveButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -82,22 +106,158 @@ export function NoteEditor<T>({
   courses,
   templatePicker,
   onDelete,
+  draft,
 }: NoteEditorProps<T>) {
   const [state, formAction] = useActionState(action, null);
-  const [isFavorite, setIsFavorite] = useState(initial?.isFavorite ?? false);
+
+  // The saved note as this editor last knew it. An existing note's editor is only ever mounted by a click, so its
+  // draft can be read on the first render; a new note's page comes from the server, so there it is offered instead.
+  const [baseline, setBaseline] = useState<DraftFields>(() => ({
+    title: initial?.title ?? "",
+    content: initial?.content ?? "",
+    tags: initial?.tags.join(", ") ?? "",
+    isFavorite: initial?.isFavorite ?? false,
+    projectId: initial?.projectId ?? null,
+    courseId: initial?.courseId ?? null,
+  }));
+  const [opened] = useState(() => {
+    const found = draft.noteId === null ? null : loadDraft(draft.owner, draft.noteId);
+    return found && !sameFields(found.fields, baseline) ? found : null;
+  });
+  const start = opened?.fields ?? baseline;
+  const [base, setBase] = useState(() => opened?.base ?? fingerprint(baseline));
+  const [restored, setRestored] = useState(() =>
+    opened ? { at: opened.at, stale: opened.base !== fingerprint(baseline) } : null,
+  );
+  const [draftPlace, setDraftPlace] = useState(() => draft.noteId ?? uniquePlace());
+  const [isFavorite, setIsFavorite] = useState(start.isFavorite);
+  // The two selects are uncontrolled: React resets them to their default when a form action ends, and it ignores a
+  // changed default until they are mounted again, so `epoch` is their key.
+  const [picks, setPicks] = useState({ projectId: start.projectId, courseId: start.courseId });
+  const [epoch, setEpoch] = useState(0);
 
   // Controlled, because a template pick writes into these fields. React 19
   // resets uncontrolled fields to their defaultValue when a form action ends,
   // which would drop what a pick wrote if a save came back with an error.
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [content, setContent] = useState(initial?.content ?? "");
-  const [tags, setTags] = useState(initial?.tags.join(", ") ?? "");
+  const [title, setTitle] = useState(start.title);
+  const [content, setContent] = useState(start.content);
+  const [tags, setTags] = useState(start.tags);
   const [templateId, setTemplateId] = useState(
     templatePicker?.initialTemplateId ?? BLANK_TEMPLATE_ID,
   );
   const [pendingId, setPendingId] = useState<string | null>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const current = { templateId, title, content, tags };
+
+  const fields: DraftFields = { title, content, tags, isFavorite, ...picks };
+  const dirty = !sameFields(fields, baseline);
+  const [sent, setSent] = useState<DraftFields | null>(null);
+  const [keptIt, setKeptIt] = useState(true);
+  const [answered, setAnswered] = useState(state);
+
+  // A save has been answered. What was sent is now the saved note; anything typed while it was under way is still unsaved.
+  if (state !== answered) {
+    setAnswered(state);
+    setEpoch(epoch + 1);
+    setSent(null);
+    if (state?.success && sent) {
+      setBaseline(sent);
+      setBase(fingerprint(sent));
+      setRestored(null);
+    }
+  }
+
+  const latest = useRef({ fields, dirty, base, place: draftPlace, creating: false });
+  useLayoutEffect(() => {
+    latest.current = { fields, dirty, base, place: draftPlace, creating: draft.noteId === null && sent !== null };
+  });
+
+  // Only a draft this editor wrote or restored is its to remove: another tab may be typing in the same note.
+  const owns = useRef(opened !== null);
+  const keep = useCallback((): boolean => {
+    const now = latest.current;
+    const blank = draft.noteId === null && now.fields.title.trim() === "" && now.fields.content.trim() === "";
+    if (now.dirty && !blank) {
+      owns.current = true;
+      return keepDraft(draft.owner, now.place, { fields: now.fields, base: now.base, at: Date.now() });
+    }
+    if (owns.current) dropDraft(draft.owner, now.place);
+    return true;
+  }, [draft.owner, draft.noteId]);
+
+  useEffect(() => {
+    openDrafts(latest.current.place);
+    // The last moments of a page: a phone may never send anything later than "hidden".
+    const leaving = () => {
+      if (document.visibilityState === "hidden") keep();
+    };
+    window.addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", leaving);
+    return () => {
+      window.removeEventListener("pagehide", keep);
+      document.removeEventListener("visibilitychange", leaving);
+      // A new note that was created took the page to itself; its draft has become the note.
+      if (latest.current.creating && window.location.pathname !== "/notes/new") dropDraft(draft.owner, latest.current.place);
+      else keep();
+      setUnkeptText(false);
+    };
+  }, [keep, draft.owner]);
+
+  const { projectId, courseId } = picks;
+  useEffect(() => {
+    const timer = setTimeout(() => setKeptIt(keep()), KEEP_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [keep, title, content, tags, isFavorite, projectId, courseId, baseline, draftPlace]);
+
+  // Only when the browser would not keep the text is leaving a loss worth stopping for.
+  const atRisk = dirty && !keptIt;
+  useEffect(() => {
+    setUnkeptText(atRisk);
+    if (!atRisk) return;
+    const stop = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stop);
+    return () => window.removeEventListener("beforeunload", stop);
+  }, [atRisk]);
+
+  const offeredPlace = useSyncExternalStore(
+    subscribeDrafts,
+    () => (draft.noteId === null ? newestNewPlace(draft.owner, draftPlace) : null),
+    () => null,
+  );
+  // Hidden once this page has text of its own: the older one stays kept and is offered next time.
+  const offer = offeredPlace !== null && !dirty && restored === null ? loadDraft(draft.owner, offeredPlace) : null;
+
+  function show(next: DraftFields) {
+    setTitle(next.title);
+    setContent(next.content);
+    setTags(next.tags);
+    setIsFavorite(next.isFavorite);
+    setPicks({ projectId: next.projectId, courseId: next.courseId });
+    setEpoch(epoch + 1);
+  }
+
+  function continueOffered() {
+    if (!offer || offeredPlace === null) return;
+    owns.current = true;
+    setDraftPlace(offeredPlace);
+    setRestored({ at: offer.at, stale: false });
+    show(offer.fields);
+    contentRef.current?.focus();
+  }
+
+  function discardOffered() {
+    if (offeredPlace === null || !confirm("Discard this unfinished note? It cannot be brought back.")) return;
+    dropDraft(draft.owner, offeredPlace);
+    contentRef.current?.focus();
+  }
+
+  function discardRestored() {
+    if (!confirm("Discard your unsaved text? It cannot be brought back.")) return;
+    setRestored(null);
+    setBase(fingerprint(baseline));
+    show(baseline);
+    contentRef.current?.focus();
+  }
 
   // The block menu ("/" on an empty line, or the Insert block button) and the table
   // editor. Everything they do is edit the text above; nothing else is stored.
@@ -232,7 +392,11 @@ export function NoteEditor<T>({
     const change = planTemplateChange({ current, targetId: id, now: new Date() });
     if (change.action === "none") setPendingId(null);
     else if (change.action === "confirm") setPendingId(id);
-    else write(id, change.values);
+    else {
+      // A template over an untouched form is not writing yet, so there is nothing to keep.
+      if (!dirty) setBaseline({ ...fields, ...change.values });
+      write(id, change.values);
+    }
   }
 
   function replaceWithPending() {
@@ -248,7 +412,36 @@ export function NoteEditor<T>({
 
   return (
     <div className="flex flex-col gap-3">
-      <form action={formAction} className="flex flex-col gap-4">
+      {offer && (
+        <DraftNotice
+          label="Unfinished note"
+          actions={
+            <>
+              <DraftButton onClick={continueOffered}>Continue it</DraftButton>
+              <DraftButton onClick={discardOffered}>Discard</DraftButton>
+            </>
+          }
+        >
+          You began <strong>{offer.fields.title.trim() || "an untitled note"}</strong> on {draftTime(offer.at)} and did not create it.
+        </DraftNotice>
+      )}
+      {restored && dirty && (
+        <DraftNotice label="Unsaved text" actions={<DraftButton onClick={discardRestored}>Discard it</DraftButton>}>
+          This is your unsaved text from {draftTime(restored.at)}.
+          {restored.stale && " The note has been changed since. Saving replaces that newer text, which History keeps."}
+        </DraftNotice>
+      )}
+
+      <form
+        action={formAction}
+        onSubmit={() => setSent(fields)}
+        onChange={(event) => {
+          const field = event.target as unknown as HTMLSelectElement;
+          if (field.name === "projectId" || field.name === "courseId")
+            setPicks((before) => ({ ...before, [field.name]: field.value || null }));
+        }}
+        className="flex flex-col gap-4"
+      >
         {templatePicker && (
           <TemplatePicker
             templates={NOTE_TEMPLATES}
@@ -393,8 +586,8 @@ export function NoteEditor<T>({
             Favorite
           </label>
 
-          <ProjectSelect projects={projects} defaultValue={initial?.projectId} />
-          <CourseSelect courses={courses} defaultValue={initial?.courseId} />
+          <ProjectSelect key={`project-${epoch}`} projects={projects} defaultValue={picks.projectId} />
+          <CourseSelect key={`course-${epoch}`} courses={courses} defaultValue={picks.courseId} />
         </div>
 
         {state && !state.success && (
@@ -406,14 +599,21 @@ export function NoteEditor<T>({
           </p>
         )}
 
-        {state?.success && (
+        {state?.success && !dirty && (
           <p className="text-sm text-text-muted" role="status">
             Saved and re-indexed.
           </p>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <SaveButton label={submitLabel} />
+          {dirty && (
+            <p className={`text-xs ${atRisk ? "font-semibold text-danger" : "text-text-muted"}`}>
+              {atRisk
+                ? "This browser cannot keep a copy of your changes. Save before you leave."
+                : "Not saved yet. If you leave, this browser keeps your text."}
+            </p>
+          )}
         </div>
       </form>
 
@@ -427,7 +627,13 @@ export function NoteEditor<T>({
       )}
 
       {onDelete && (
-        <form action={onDelete} className="border-t border-border-subtle pt-3">
+        <form
+          action={onDelete}
+          onSubmit={() => {
+            if (draft.noteId !== null) forgetDrafts(draft.noteId);
+          }}
+          className="border-t border-border-subtle pt-3"
+        >
           <DeleteButton />
         </form>
       )}

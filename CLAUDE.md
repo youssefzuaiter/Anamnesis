@@ -1572,6 +1572,33 @@ may create files there and rename or delete the ones **its shell** created, also
 **Tests.** 1 unit (`offsite`: `age` is never given an output file). The real script was run as a launchd job against a temporary iCloud folder:
 copied, renamed, pruned old copies (also ones made outside the job), `--check` passed.
 
+### Drafts of unsaved text (ROADMAP 77)
+
+Text typed into the note editor and not saved is kept in `localStorage` and offered back. `src/lib/note-draft.ts` holds the rules (pure),
+`src/lib/note-draft-store.ts` the browser side, `components/draft-notice.tsx` the one look.
+
+- **In the browser, not on the server.** `updateNote` takes a version snapshot (20 kept) and re-embeds on every changed save, so saving every few
+  seconds would push the real versions out of History and keep Ollama busy. Save is still the only thing that changes a note.
+- **Written** half a second after typing stops, and again when the page is hidden, left or unmounted. One entry per account and note
+  (`anamnesis-draft:<user>:<note id>`), or per unfinished new note (`new-<random>`). Kept 30 days.
+- **Never silently applied while reading.** A note shows its saved text and says there are unsaved changes; the editor opens with them. A new note is
+  offered ("Continue it"), never filled in. `base` is a fingerprint of the note the text was typed over: if the note changed since, the editor says so.
+- **`sameFields` compares what the server would store**, so a stray space in the title or tag order of commas is not an unsaved change.
+- **An editor only removes a draft it wrote or restored.** An idle second tab would otherwise delete the first tab's text when it is hidden. Two tabs
+  typing in the same note share one entry: the last to write wins.
+- **It is plain text on the device.** So a locked note never gets one (`LockedNote` is a different editor and removes any draft on opening); locking or
+  deleting a note removes it; signing out asks, then removes them all. `forgetDrafts` and signing out also tell the other tabs
+  (`BroadcastChannel`) and refuse later writes, because an open editor writes once more as it closes. Any new way to lock a note or sign out must
+  call them.
+- **Not covered:** a session ended from another device, or one that expires, leaves its drafts here (another account is not shown them, but someone
+  using this browser's tools could read them); a note locked on another device keeps its draft here until it is opened here. A crash within the last
+  half second loses that half second. If the page dies between creating a new note and its redirect, the note exists and is offered once more.
+- When storage is full or off, the editor says so and only then do Done and closing the tab ask first.
+- The project and course selects are uncontrolled and React resets them after every action; `epoch` is their `key`, so they come back with the
+  person's choice.
+
+**Tests.** 7 unit (`note-draft.test.ts`), 13 browser (`note-drafts.spec.ts`, two of them with two tabs).
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

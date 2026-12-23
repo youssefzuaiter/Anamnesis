@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { signOutAction } from "@/actions/auth";
+import { clearDraftsToSignOut } from "@/lib/note-draft-store";
 import { Icon } from "@/components/icons";
 
 const SIDEBAR_CLASS =
@@ -19,7 +20,12 @@ function Button({ className }: { className: string }) {
 
 export function SignOutButton({ className = SIDEBAR_CLASS }: { className?: string }) {
   return (
-    <form action={signOutAction}>
+    <form
+      action={signOutAction}
+      onSubmit={(event) => {
+        if (!clearDraftsToSignOut()) event.preventDefault();
+      }}
+    >
       <Button className={className} />
     </form>
   );

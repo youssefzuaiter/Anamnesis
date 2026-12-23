@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { DraftButton, DraftNotice } from "@/components/draft-notice";
+import { parseDraft, sameFields, type DraftFields } from "@/lib/note-draft";
+import { draftTime, dropDraft, hasUnkeptText, rawDraft, subscribeDrafts } from "@/lib/note-draft-store";
 import { setNoteEditing } from "@/lib/note-editing";
 
 /**
@@ -11,6 +14,8 @@ export function NoteView({
   header,
   body,
   editor,
+  draft,
+  saved,
 }: {
   /** The title and its metadata, shown while reading; the editor has its
    *  own title field, so showing both would repeat it. */
@@ -19,8 +24,20 @@ export function NoteView({
    *  so the heavy renderers never ship to the browser. */
   body: ReactNode;
   editor: ReactNode;
+  draft: { owner: string; noteId: string };
+  /** The note as saved: a draft that says the same is not unsaved text. */
+  saved: DraftFields;
 }) {
   const [editing, setEditing] = useState(false);
+  const raw = useSyncExternalStore(
+    subscribeDrafts,
+    () => rawDraft(draft.owner, draft.noteId),
+    () => null,
+  );
+  const unsaved = useMemo(() => {
+    const found = parseDraft(raw);
+    return found && !sameFields(found.fields, saved) ? found : null;
+  }, [raw, saved]);
 
   // Tells the rail's link cards, which sit outside this component, so they do not
   // rewrite the saved text under an editor that still holds the old one.
@@ -36,11 +53,8 @@ export function NoteView({
           <button
             type="button"
             onClick={() => {
-              if (
-                confirm("Leave the editor? Anything unsaved will be lost.")
-              ) {
-                setEditing(false);
-              }
+              // Unsaved text is kept and offered while reading, so closing the editor only needs a question when it was not.
+              if (!hasUnkeptText() || confirm("Leave the editor? Your unsaved text will be lost.")) setEditing(false);
             }}
             className="inline-flex min-h-9 items-center rounded-lg border border-border-strong px-3.5 text-sm font-semibold text-text-muted transition-colors hover:text-text"
           >
@@ -64,6 +78,26 @@ export function NoteView({
           Edit
         </button>
       </div>
+
+      {unsaved && (
+        <DraftNotice
+          label="Unsaved text"
+          actions={
+            <>
+              <DraftButton onClick={() => setEditing(true)}>Continue editing</DraftButton>
+              <DraftButton
+                onClick={() => {
+                  if (confirm("Discard your unsaved text? It cannot be brought back.")) dropDraft(draft.owner, draft.noteId);
+                }}
+              >
+                Discard
+              </DraftButton>
+            </>
+          }
+        >
+          You have changes to this note from {draftTime(unsaved.at)} that were not saved. They are only in this browser.
+        </DraftNotice>
+      )}
 
       {/* Marks what a selection may make a card from: the note's own text, not the title or the rail. */}
       <div data-note-body className="min-w-0">

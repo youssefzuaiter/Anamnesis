@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { changeLockPasswordAction, disablePasskeyAction, enablePasskeyAction, lockNowAction, registerPasskeyAction, removeLockAction, removePasskeyAction, saveLockedNoteAction, unlockNoteAction, unlockWithPasskeyAction } from "@/actions/note-lock";
 import { PasskeyError, createPasskey, derivePasskeySecret, supportsPasskeys } from "@/lib/passkey-client";
 import { MAX_NOTE_LENGTH } from "@/lib/see-also";
+import { forgetDrafts } from "@/lib/note-draft-store";
 import { Icon } from "@/components/icons";
 import type { LockVia } from "@/lib/note-lock";
 
@@ -30,6 +31,9 @@ export function LockedNote({ noteId, title, unlocked, via, text, body, passkeys 
   const canPasskey = useSyncExternalStore(() => () => {}, supportsPasskeys, () => false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // It may have been locked on another device while this browser still held unsaved text of it, in plain words.
+  useEffect(() => forgetDrafts(noteId), [noteId]);
 
   function run(task: () => Promise<{ success: boolean; error?: { message: string } | null }>, done: string, after?: () => void) {
     if (busy.current) return;
