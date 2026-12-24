@@ -6,6 +6,7 @@
 import { Client } from "pg";
 
 export const TEST_EMAIL_PREFIX = "e2e-";
+export const TEST_NAME = "E2E Runner";
 export const TEST_PASSWORD = "e2e-password-1234";
 
 export function testEmail(): string {

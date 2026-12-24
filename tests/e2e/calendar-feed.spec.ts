@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
+import { namesTheAccount } from "./feed-identity";
 
 /**
  * The calendar feed, end to end: no model is involved. What is in the feed is checked against the
@@ -85,7 +87,7 @@ test("an address is shown once, works with no session, and is not shown again af
   expect(body.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
   expect(body).toContain(`SUMMARY:Feed event ${stamp}`);
   expect(body).toContain(`SUMMARY:Due: Feed task ${stamp}`);
-  expect(body).not.toContain("e2e-"); // no account name or address of the person
+  expect(namesTheAccount(body, await readFile("tests/e2e/.auth/email.txt", "utf8")), "no account name or address of the person").toBe(false);
   await phone.dispose();
 
   await page.reload();
