@@ -221,6 +221,6 @@ Chosen with the owner from a survey of what the app still lacks. All free and se
 - [ ] **86. FSRS card scheduling** (M, migration). Beside SM-2, switched on by the owner, with existing cards carried over.
 - [ ] **87. OCR for photos and scans** (M, model). Local only, so the text can be searched and cited.
 - [ ] **88. Test with 10,000 notes, then fix what is slow** (M, migration?). Many lists read every row and text search has no index. Measure first.
-- [ ] **89. Make the tests reliable** (M). 4 of the last 20 `main` runs failed; the two traced were mistakes in the tests.
+- [x] **89. Make the tests reliable** (M). 4 of the last 20 `main` runs failed; the two traced were mistakes in the tests.
 - [ ] **90. Automatic accessibility checks** (S). axe over the main pages, in both themes, in CI.
 - [ ] **91. Offline use on the phone** (L, demo, security). Later: there is no service worker, on purpose, until what may be stored on the device is decided.

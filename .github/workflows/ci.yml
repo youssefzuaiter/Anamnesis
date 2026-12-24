@@ -96,11 +96,20 @@ jobs:
   # the typecheck" principle this project's own CLAUDE.md holds itself to,
   # now enforced on every push instead of only when someone remembers to
   # run it by hand.
-  e2e:
+  #
+  # Three machines, each with a third of the spec files and its own database, account and dev server. As
+  # one job the 459 tests took up to 28 of its 30 minutes in December 2026. Files are never split, so the
+  # tests inside one still run in order. When a third nears its limit, add a machine: change `part` and
+  # `--shard` together.
+  e2e-part:
+    name: e2e part ${{ matrix.part }} of 3
     runs-on: ubuntu-latest
-    # 245 tests took 15.7 minutes on 2026-11-11 (the whole job 18m10s of a 20-minute limit), and each
-    # feature adds a few. The tests' own timeouts catch a hang; this only has to fit the suite.
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      # One part's failure must not hide what the others would have found.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -147,32 +156,36 @@ jobs:
           echo "::warning::Ubuntu's package mirrors were unreachable; installing Chromium without its system packages."
           pnpm exec playwright install chromium
 
-      - name: Install and start Ollama
-        run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          ollama serve &
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:11434/api/version && break
-            sleep 2
-          done
-
-      - name: Pull the models the app actually uses
-        run: |
-          ollama pull "$OLLAMA_EMBEDDING_MODEL"
-          ollama pull "$OLLAMA_CHAT_MODEL"
+      - name: Start Ollama with the models the app actually uses
+        run: .github/scripts/start-ollama.sh
 
       - name: Run the e2e suite against a real server, DB and model
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.part }}/3
 
       - name: Upload the Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The one result the branch rules and the release (deploy.yml, REQUIRED_CHECKS) ask for by name. It must
+  # run even when a part failed: GitHub counts a skipped required check as passed.
+  e2e:
+    needs: e2e-part
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that every part passed
+        env:
+          RESULT: ${{ needs.e2e-part.result }}
+        run: |
+          echo "e2e parts: $RESULT"
+          [ "$RESULT" = success ]
 
   # tests/ai/evals.ts — retrieval precision, multi-tenant isolation under a
   # compromised answer, tool-call validation, and the rest of this project's
@@ -216,19 +229,8 @@ jobs:
       - name: Apply migrations
         run: pnpm exec prisma migrate deploy
 
-      - name: Install and start Ollama
-        run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          ollama serve &
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:11434/api/version && break
-            sleep 2
-          done
-
-      - name: Pull the models the app actually uses
-        run: |
-          ollama pull "$OLLAMA_EMBEDDING_MODEL"
-          ollama pull "$OLLAMA_CHAT_MODEL"
+      - name: Start Ollama with the models the app actually uses
+        run: .github/scripts/start-ollama.sh
 
       - name: Run the AI evaluation suite
         run: pnpm eval

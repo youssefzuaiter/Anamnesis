@@ -232,7 +232,7 @@ Run `pnpm build` even when the change is small. Some type errors only appear dur
 GitHub Actions runs four jobs on every pull request and every push to `main`:
 
 - **checks**: migrations, build, type check, lint, unit and integration tests.
-- **e2e**: installs Ollama and the two models, then runs the Playwright suite.
+- **e2e**: three parallel parts, each with its own database, Ollama and dev server and a third of the Playwright spec files; one final `e2e` check requires all three.
 - **evals**: runs the AI evaluation suite.
 - **container**: builds the production image and rehearses a deploy, a backup, a failed release, a rollback and a restore against a throwaway stack.
 

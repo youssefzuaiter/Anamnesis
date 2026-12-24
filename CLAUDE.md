@@ -1618,6 +1618,22 @@ version its text was typed over (the one a draft already carries), and `updateNo
 
 **Tests.** 3 unit, 6 integration (`note-conflict.test.ts`), 4 browser (`note-conflict.spec.ts`).
 
+### Reliable tests (ROADMAP item 89)
+
+- **What was measured.** The last 200 CI runs (16 Nov to 24 Dec 2026): 34 failed. Four were Dependabot's own broken lockfiles, one a 503 from the
+  model registry, some real mistakes on a branch; the rest were the tests. The e2e job had grown from 17 to 28 minutes of its 30.
+- **Causes, and what stops each.** (1) *A short text looked for in random ids*: `8443` in the export (fixed in #140) and `e2e-` in the calendar feed (about
+  1 id in 1,055, dozens of ids per feed). `tests/e2e/feed-identity.ts` looks for the whole first half of the address and the name. **Never assert that a
+  few characters are absent from a text that holds ids.** (2) *A page compiled inside a timed test*: the hand-written warm-up list had missed 22 of
+  the 47 pages, so `tests/e2e/routes.ts` now reads them from `src/app`. (3) *A statement over every account* while another test file deletes its own
+  (`card-review-log`, fixed in #140): **an integration test touches its own accounts only.** (4) *Waiting for a text that is already on the page* (the board, #136).
+- **CI.** `e2e-part` runs three shards; `e2e` is the one result the branch rules and `deploy.yml` ask for. It has `if: always()` because GitHub counts a
+  skipped required check as passed. Files are not split, and a shard starts with a fresh account, so **a spec file must pass on its own.**
+  `.github/scripts/start-ollama.sh` tries each download up to 4 times.
+- **Decided: no automatic retry of a failed test.** It would turn a real bug that shows up now and then into a pass; the board's lost focus was one.
+- **Checked.** 4 new unit tests (failed first), 27 browser tests, the split covers all 459 tests once, the Ollama script and the final check run against stand-ins
+  for success and failure. **Not run locally:** `pnpm build`, the whole e2e suite, the workflow itself; CI runs them. API routes are not warmed.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex
