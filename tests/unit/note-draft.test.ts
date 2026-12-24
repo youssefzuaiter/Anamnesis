@@ -3,11 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DRAFT_DAYS,
+  MAX_TAGS,
   type DraftFields,
   type DraftStorage,
+  changedFields,
   clearDrafts,
   countDrafts,
   draftKey,
+  fieldsOf,
   fingerprint,
   newestNewDraft,
   parseDraft,
@@ -106,4 +109,21 @@ test("locking or deleting a note removes its draft whoever wrote it; signing out
   assert.deepEqual([...store.map.keys()], ["anamnesis-theme", draftKey("me", "new-a"), draftKey("me", `x${NOTE}`)]);
   clearDrafts(store);
   assert.deepEqual([...store.map.keys()], ["anamnesis-theme"]);
+});
+
+test("two versions of a note name what differs, in the order the form shows it", () => {
+  assert.deepEqual(changedFields(base, { ...base, title: " Photosynthesis", tags: "BIO, exam" }), []);
+  assert.deepEqual(changedFields(base, { ...base, content: "x", isFavorite: true }), ["text", "favorite"]);
+  assert.deepEqual(changedFields(base, { title: "x", content: "x", tags: "", isFavorite: true, projectId: NOTE, courseId: NOTE }), ["title", "text", "tags", "favorite", "project", "course"]);
+});
+
+test("tags past the number a note may have are not a change, because the server drops them", () => {
+  const tags = Array.from({ length: MAX_TAGS }, (_, i) => `t${i}`).join(", ");
+  assert.ok(sameFields({ ...base, tags }, { ...base, tags: `${tags}, extra` }));
+  assert.equal(fingerprint({ ...base, tags }), fingerprint({ ...base, tags: `${tags}, extra` }));
+});
+
+test("a stored note reads as the form's fields", () => {
+  const note = { title: "T", content: "a\r\nb", tags: ["one", "two"], isFavorite: true, projectId: NOTE, courseId: null };
+  assert.equal(fingerprint(fieldsOf(note)), fingerprint({ title: "T", content: "a\nb", tags: "one,two", isFavorite: true, projectId: NOTE, courseId: null }));
 });

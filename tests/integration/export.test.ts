@@ -213,7 +213,9 @@ test("a feed's address and a password hash are nowhere in the file, even as a su
   const json = JSON.stringify(payload);
 
   for (const secret of Object.values(SENTINEL)) assert.ok(!json.includes(secret), `${secret} leaked`);
-  assert.ok(!json.includes("alice") && !json.includes("8443") && !json.includes("basic.ics"));
+  // The port is looked for outside the ids: they are random hex, and now and then one contains "8443" by itself.
+  const withoutIds = json.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+  assert.ok(!json.includes("alice") && !withoutIds.includes("8443") && !json.includes("basic.ics"));
   // Not even the word: a file that says it never holds the hash should not contain the name of the column either.
   assert.ok(!json.includes("passwordHash") && !json.includes("scrypt"), "the column name or a hash format is in the file");
 

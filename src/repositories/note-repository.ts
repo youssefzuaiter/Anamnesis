@@ -187,11 +187,13 @@ export async function updateNote(
   userId: string,
   noteId: string,
   input: NoteInput,
+  /** Write only if the note is still the one read at this time; null if it is not. */
+  unchangedSince?: Date,
 ): Promise<Note | null> {
   // updateMany rather than update so the userId predicate is part of the write
   // itself; update() would match on id alone and only then check ownership.
   const { count } = await prisma.note.updateMany({
-    where: { id: noteId, userId, deletedAt: null },
+    where: { id: noteId, userId, deletedAt: null, updatedAt: unchangedSince },
     data: input,
   });
   if (count === 0) return null;

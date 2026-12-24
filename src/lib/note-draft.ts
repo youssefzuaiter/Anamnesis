@@ -26,6 +26,8 @@ export type Draft = {
 export type DraftStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
 
 export const DRAFT_DAYS = 30;
+/** The server keeps this many tags of a note and drops the rest. */
+export const MAX_TAGS = 12;
 const PREFIX = "anamnesis-draft:";
 const NEW = "new-";
 const DAY_MS = 86_400_000;
@@ -39,17 +41,39 @@ export function newPlace(unique: string): string {
   return `${NEW}${unique}`;
 }
 
+/** Tags the way they are stored: trimmed, lower case, once each, and no more than a note may have. */
+export function parseTags(raw: string): string[] {
+  return [...new Set(raw.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean))].slice(0, MAX_TAGS);
+}
+
+/** A stored note as the form shows it. */
+export function fieldsOf(note: Omit<DraftFields, "tags"> & { tags: string[] }): DraftFields {
+  const { title, content, tags, isFavorite, projectId, courseId } = note;
+  return { title, content, tags: tags.join(", "), isFavorite, projectId, courseId };
+}
+
 /** The fields the way the server stores them, so a stray space in the title is not an unsaved change. */
+function parts(fields: DraftFields): [name: string, stored: unknown][] {
+  return [
+    ["title", fields.title.trim()],
+    ["text", fields.content.replace(/\r\n?/g, "\n")],
+    ["tags", parseTags(fields.tags)],
+    ["favorite", fields.isFavorite],
+    ["project", fields.projectId],
+    ["course", fields.courseId],
+  ];
+}
+
 function canonical(fields: DraftFields): string {
-  const tags = [...new Set(fields.tags.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
-  return JSON.stringify([
-    fields.title.trim(),
-    fields.content.replace(/\r\n?/g, "\n"),
-    tags,
-    fields.isFavorite,
-    fields.projectId,
-    fields.courseId,
-  ]);
+  return JSON.stringify(parts(fields).map(([, stored]) => stored));
+}
+
+/** Which fields differ, in the words the person knows them by. */
+export function changedFields(a: DraftFields, b: DraftFields): string[] {
+  const other = parts(b);
+  return parts(a)
+    .filter(([, stored], i) => JSON.stringify(stored) !== JSON.stringify(other[i][1]))
+    .map(([name]) => name);
 }
 
 export function sameFields(a: DraftFields, b: DraftFields): boolean {

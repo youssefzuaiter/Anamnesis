@@ -210,7 +210,7 @@ Chosen with the owner after comparing the app with both: Obsidian's plain, linke
 Chosen with the owner from a survey of what the app still lacks. All free and self-hosted. Suggested order: 77, 78, 80, then 81 and 88.
 
 - [x] **77. Autosave and draft recovery** (M, security). Closing a tab while editing a note lost the text with no warning. Unsaved text is kept in the browser and offered back; Save still decides what the note says. See CLAUDE.md "Drafts of unsaved text".
-- [ ] **78. Warn when a note was changed elsewhere** (S). The last save silently replaces the other one, and the older text is only in History. Say so before saving, and offer both. (77 already says it for a restored draft.)
+- [x] **78. Warn when a note was changed elsewhere** (S). The last save silently replaced the other one, and the older text was only in History. Such a save is now refused, and the editor shows the newer version and asks which to keep. See CLAUDE.md "A save over a newer version".
 - [ ] **79. A proper error page** (S). There is no `error.tsx`, `global-error.tsx` or `loading.tsx`: a failure shows the framework's page. Say what happened, with "Try again".
 - [ ] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
 - [ ] **81. Paste or drop an image into a note** (M, security). Goes through the existing attachment checks and writes the Markdown for it.

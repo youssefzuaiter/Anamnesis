@@ -11,6 +11,7 @@ import * as noteRepository from "@/repositories/note-repository";
 import { assertProjectOwned } from "@/services/project-service";
 import { assertCourseOwned } from "@/services/course-service";
 import { parseWikiLinks } from "@/lib/wiki-links";
+import { fieldsOf, fingerprint } from "@/lib/note-draft";
 import { normalizeLineBreaks } from "@/lib/note-text";
 import { embeddableTextFor } from "@/services/embeddable-text";
 import * as linkRepository from "@/repositories/link-repository";
@@ -97,10 +98,15 @@ export async function createNote(
   return note;
 }
 
+/**
+ * `base` is the fingerprint of the version the person was editing. With it, a save over a version they have not seen is
+ * refused (CONFLICT) and writes nothing. The app's own writes read the note just before and leave it out.
+ */
 export async function updateNote(
   userId: string,
   noteId: string,
   input: NoteInput,
+  base?: string,
 ): Promise<Note> {
   await assertProjectOwned(userId, input.projectId);
   await assertCourseOwned(userId, input.courseId);
@@ -108,6 +114,13 @@ export async function updateNote(
   const before = await noteRepository.getNote(userId, noteId);
   // The only way to change a locked note's text is through its key (note-lock-service); a plain save would overwrite ciphertext with text.
   if (before?.locked) throw new AppError("FORBIDDEN", "This note is locked. Unlock it to edit.");
+
+  if (before && base !== undefined) {
+    const stored = fingerprint(fieldsOf(before));
+    // Saving what is already there is fine: the save arrived the first time and only its answer was lost.
+    if (stored !== base && stored !== fingerprint(fieldsOf(input)))
+      throw new AppError("CONFLICT", "This note was changed somewhere else. Nothing was saved.");
+  }
 
   // Snapshot the outgoing text before it is overwritten. A save that changes
   // nothing is not worth a version, and the editor replaces content wholesale,
@@ -122,8 +135,11 @@ export async function updateNote(
     await noteRepository.snapshot(userId, before);
   }
 
-  const note = await noteRepository.updateNote(userId, noteId, input);
+  const guard = base === undefined ? undefined : before?.updatedAt;
+  const note = await noteRepository.updateNote(userId, noteId, input, guard);
   if (!note) {
+    // Written to between the read above and this write: look again, and refuse if it is a different version now.
+    if (guard && (await noteRepository.getNote(userId, noteId))) return updateNote(userId, noteId, input, base);
     throw new AppError("RESOURCE_NOT_FOUND", "That note no longer exists.");
   }
 

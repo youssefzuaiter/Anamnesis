@@ -64,6 +64,9 @@ test("the migration's backfill gives a card that had a review date one line at t
   let seen: { cardId: string | null; grade: string | null; reviewedAt: Date }[] = [];
   await prisma
     .$transaction(async (tx) => {
+      // The backfill reads every account's cards, and another test file may be deleting its accounts right now. A temporary
+      // table is found before the real one of the same name, so the migration's own words run over this account only.
+      await tx.$executeRawUnsafe(`CREATE TEMPORARY TABLE "Flashcard" ON COMMIT DROP AS SELECT * FROM public."Flashcard" WHERE "userId" = '${me}'`);
       await tx.$executeRawUnsafe(backfill);
       seen = await tx.cardReview.findMany({ where: { userId: me }, select: { cardId: true, grade: true, reviewedAt: true } });
       throw new Rollback();

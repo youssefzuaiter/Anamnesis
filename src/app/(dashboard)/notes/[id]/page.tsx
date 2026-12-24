@@ -23,6 +23,7 @@ import { NoteLinks } from "@/components/note-links";
 import { listForNote } from "@/repositories/flashcard-repository";
 import { CardMaker } from "@/components/card-maker";
 import { GenerateCards } from "@/components/generate-cards";
+import { fieldsOf } from "@/lib/note-draft";
 import { NoteView } from "@/components/note-view";
 import { NoteContent } from "@/components/note-content";
 import { RelatedItems } from "@/components/related-items";
@@ -201,14 +202,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
         <div className="rounded-2xl border border-border-subtle bg-surface p-5 shadow-card sm:p-8 print:border-0 print:p-0 print:shadow-none">
           <NoteView
             draft={{ owner: userId, noteId: note.id }}
-            saved={{
-              title: note.title,
-              content: note.content,
-              tags: note.tags.join(", "),
-              isFavorite: note.isFavorite,
-              projectId: note.projectId,
-              courseId: note.courseId,
-            }}
+            saved={fieldsOf(note)}
             header={
               <>
                 <h1 className="break-words text-[26px] font-bold leading-tight text-text sm:text-[32px]">
