@@ -2,8 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { completeLink, linkTrigger, linkable, matching, MAX_LINK_QUERY } from "@/lib/link-suggest";
 
-/** `|` is the caret. */
-const at = (marked: string) => linkTrigger(marked.replace("|", ""), marked.indexOf("|"));
+/** The text and the caret of a line in which `|` marks the caret. */
+function read(marked: string): [text: string, caret: number] {
+  const [before, after] = marked.split("|");
+  return [before + after, before.length];
+}
+const at = (marked: string) => linkTrigger(...read(marked));
 
 test("[[ starts a link anywhere in a line, and what follows is the search", () => {
   assert.deepEqual(at("see [[|"), { from: 6, query: "" });
@@ -34,8 +38,7 @@ test("a search longer than a title can be is not one", () => {
 });
 
 const pick = (marked: string, title: string) => {
-  const text = marked.replace("|", "");
-  const caret = marked.indexOf("|");
+  const [text, caret] = read(marked);
   const result = completeLink(text, linkTrigger(text, caret)!.from, caret, title);
   return `${result.text.slice(0, result.caret)}|${result.text.slice(result.caret)}`;
 };
