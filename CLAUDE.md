@@ -1627,12 +1627,29 @@ version its text was typed over (the one a draft already carries), and `updateNo
   few characters are absent from a text that holds ids.** (2) *A page compiled inside a timed test*: the hand-written warm-up list had missed 22 of
   the 47 pages, so `tests/e2e/routes.ts` now reads them from `src/app`. (3) *A statement over every account* while another test file deletes its own
   (`card-review-log`, fixed in #140): **an integration test touches its own accounts only.** (4) *Waiting for a text that is already on the page* (the board, #136).
-- **CI.** `e2e-part` runs three shards; `e2e` is the one result the branch rules and `deploy.yml` ask for. It has `if: always()` because GitHub counts a
+- **CI.** `e2e-part` runs four shards (three at first: on a slow machine the first took 15 of its 20 minutes, 3 of them installing the browser); `e2e` is the one result the branch rules and `deploy.yml` ask for. It has `if: always()` because GitHub counts a
   skipped required check as passed. Files are not split, and a shard starts with a fresh account, so **a spec file must pass on its own.**
   `.github/scripts/start-ollama.sh` tries each download up to 4 times.
 - **Decided: no automatic retry of a failed test.** It would turn a real bug that shows up now and then into a pass; the board's lost focus was one.
 - **Checked.** 4 new unit tests (failed first), 27 browser tests, the split covers all 459 tests once, the Ollama script and the final check run against stand-ins
   for success and failure. **Not run locally:** `pnpm build`, the whole e2e suite, the workflow itself; CI runs them. API routes are not warmed.
+
+### Note titles while typing `[[` (ROADMAP item 80)
+
+Typing `[[` or `![[` in the note editor lists up to 8 of the caller's note titles at the caret; arrows and Enter, a click or a tap write `[[Title]]`. No migration.
+
+- **Rules in `lib/link-suggest.ts` (pure).** The open `[[` on the caret's line, not in a fence or inline code. A pick inside a link that is already closed replaces
+  its whole target. `components/link-suggest.tsx` is a hook the editor hands its events to.
+- **It opens for typing only.** Moving the caret through a link never opens it, or the arrow keys would stop moving the caret. Escape lasts while that link is typed.
+- **It floats at the caret** (a hidden copy of the text box is measured), unlike the `/` menu, which pushes the text box down: this one opens in mid-sentence.
+- **Search on the server** (`suggestTitlesAction`, 120 ms after the last key): titles that start with the text, then the most recently edited. A title two notes share is
+  listed once, as the one `resolveNoteTitles` opens. A title holding `[` or `]` is left out, because it cannot be linked. An older answer is narrowed to what is typed now, so Enter
+  never picks an outdated row. Failed or slow answers show nothing and typing goes on.
+- **Security (own reading, no separate review).** Scoped by the session's `userId`, both arguments validated, bound parameters and `strpos` (no patterns), only id, title and locked returned.
+- **Checked.** 8 unit, 5 integration and 7 browser tests; 12 rules broken on purpose, all caught. Looked at 1280 and 375, light and dark.
+  With 10,000 notes a search took 5 to 14 ms (median of 9) on this Mac.
+- **Not built:** headings after `#`, a list in the locked-note or task text boxes. **Not verified:** a real phone with its keyboard open, Safari and Firefox, a screen reader. A pick, like a block,
+  probably clears the text box's undo history. **Not run locally:** `pnpm build`, the whole e2e suite, the evals; CI runs them.
 
 ## Layout gotcha
 

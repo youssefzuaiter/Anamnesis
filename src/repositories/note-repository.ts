@@ -114,6 +114,27 @@ export async function listNoteTexts(
   });
 }
 
+/**
+ * Live notes whose title contains `text` (any case, read literally: `strpos`, so `%` and `_` are plain characters), those that
+ * start with it first, then the most recently edited. An empty `text` matches every title.
+ */
+export async function findNoteTitles(
+  userId: string,
+  text: string,
+  exceptId: string | null,
+  take: number,
+): Promise<{ id: string; title: string; locked: boolean }[]> {
+  return prisma.$queryRaw<{ id: string; title: string; locked: boolean }[]>`
+    SELECT "id", "title", "locked"
+    FROM "Note"
+    WHERE "userId" = ${userId}
+      AND "deletedAt" IS NULL
+      AND "id" IS DISTINCT FROM ${exceptId}
+      AND strpos(lower("title"), lower(${text})) > 0
+    ORDER BY (strpos(lower("title"), lower(${text})) = 1) DESC, "updatedAt" DESC, "id" ASC
+    LIMIT ${take}`;
+}
+
 /** Every live note's id and title: what a `[[link]]` can resolve to, ambiguity included. */
 export async function listNoteTitles(
   userId: string,

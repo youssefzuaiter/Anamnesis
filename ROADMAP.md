@@ -212,7 +212,7 @@ Chosen with the owner from a survey of what the app still lacks. All free and se
 - [x] **77. Autosave and draft recovery** (M, security). Closing a tab while editing a note lost the text with no warning. Unsaved text is kept in the browser and offered back; Save still decides what the note says. See CLAUDE.md "Drafts of unsaved text".
 - [x] **78. Warn when a note was changed elsewhere** (S). The last save silently replaced the other one, and the older text was only in History. Such a save is now refused, and the editor shows the newer version and asks which to keep. See CLAUDE.md "A save over a newer version".
 - [ ] **79. A proper error page** (S). There is no `error.tsx`, `global-error.tsx` or `loading.tsx`: a failure shows the framework's page. Say what happened, with "Try again".
-- [ ] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
+- [x] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
 - [ ] **81. Paste or drop an image into a note** (M, security). Goes through the existing attachment checks and writes the Markdown for it.
 - [ ] **82. Live preview beside the text** (M, demo). The rendered note next to the editor on a wide screen, a switch on a phone.
 - [ ] **83. First-run guide with sample data** (M, demo). A short tour and a removable sample workspace for a new account.
