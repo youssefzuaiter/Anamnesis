@@ -18,6 +18,7 @@ import { TemplatePicker } from "@/components/template-picker";
 import { BlockMenu, optionId } from "@/components/block-menu";
 import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
+import { useLinkSuggest } from "@/components/link-suggest";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
 import { NoteConflict } from "@/components/note-conflict";
 import { changedFields, fieldsOf, fingerprint, newPlace, sameFields, type DraftFields } from "@/lib/note-draft";
@@ -327,6 +328,14 @@ export function NoteEditor<T>({
     setSelection((prev) => ({ start, end, n: (prev?.n ?? 0) + 1 }));
   }
 
+  const links = useLinkSuggest({
+    field: contentRef,
+    content,
+    caret,
+    noteId: draft.noteId,
+    onPick: (text, at) => place(text, at, at),
+  });
+
   function openTable(from: number, to: number) {
     setButton(null);
     setTableDialog({ mode: "insert", from, to, table: newTable(3, 3) });
@@ -518,7 +527,8 @@ export function NoteEditor<T>({
             </button>
           )}
           <span className="text-xs text-text-muted">
-            Type <kbd className="rounded bg-surface-subtle px-1 font-mono">/</kbd> on an empty line for the same menu.
+            Type <kbd className="rounded bg-surface-subtle px-1 font-mono">/</kbd> on an empty line for the same menu,{" "}
+            <kbd className="rounded bg-surface-subtle px-1 font-mono">[[</kbd> to link a note.
           </span>
         </div>
 
@@ -563,39 +573,47 @@ export function NoteEditor<T>({
           </div>
         )}
 
-        <textarea
-          ref={contentRef}
-          name="content"
-          value={content}
-          onChange={(event) => {
-            setContent(event.target.value);
-            setCaret(event.target.selectionStart);
-            setActive(0);
-            // A dismissal lasts only while that slash is still there.
-            if (!slashTrigger(event.target.value, event.target.selectionStart)) setDismissedAt(null);
-          }}
-          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-          // Going back to the text ends the Insert block menu: its insertion point
-          // was where the caret was when it opened, and the text may change from here.
-          onFocus={() => {
-            caretPlaced.current = true;
-            setButton(null);
-          }}
-          onKeyDown={(event) => {
-            if (slashOpen)
-              menuKey(event, () => {
-                if (trigger) setDismissedAt(trigger.from);
-              });
-          }}
-          aria-controls={slashOpen ? menuId : undefined}
-          aria-haspopup={slashOpen ? "listbox" : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={slashOpen && activeBlock ? optionId(menuId, activeBlock) : undefined}
-          placeholder="Start writing…"
-          rows={16}
-          aria-label="Note content"
-          className="w-full resize-y rounded-lg border border-control bg-surface px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
-        />
+        <div className="relative">
+          <textarea
+            ref={contentRef}
+            name="content"
+            value={content}
+            onChange={(event) => {
+              setContent(event.target.value);
+              setCaret(event.target.selectionStart);
+              setActive(0);
+              links.typed(event.target.value, event.target.selectionStart);
+              // A dismissal lasts only while that slash is still there.
+              if (!slashTrigger(event.target.value, event.target.selectionStart)) setDismissedAt(null);
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            // Going back to the text ends the Insert block menu: its insertion point
+            // was where the caret was when it opened, and the text may change from here.
+            onFocus={() => {
+              caretPlaced.current = true;
+              setButton(null);
+            }}
+            onBlur={links.left}
+            onScroll={links.scrolled}
+            onKeyDown={(event) => {
+              links.keyDown(event);
+              if (slashOpen)
+                menuKey(event, () => {
+                  if (trigger) setDismissedAt(trigger.from);
+                });
+            }}
+            aria-controls={slashOpen ? menuId : undefined}
+            aria-haspopup={slashOpen ? "listbox" : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={slashOpen && activeBlock ? optionId(menuId, activeBlock) : undefined}
+            placeholder="Start writing…"
+            rows={16}
+            aria-label="Note content"
+            {...links.aria}
+            className="block w-full resize-y rounded-lg border border-control bg-surface px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
+          />
+          {links.menu}
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <input

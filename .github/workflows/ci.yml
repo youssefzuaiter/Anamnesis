@@ -97,19 +97,19 @@ jobs:
   # now enforced on every push instead of only when someone remembers to
   # run it by hand.
   #
-  # Three machines, each with a third of the spec files and its own database, account and dev server. As
-  # one job the 459 tests took up to 28 of its 30 minutes in December 2026. Files are never split, so the
-  # tests inside one still run in order. When a third nears its limit, add a machine: change `part` and
-  # `--shard` together.
+  # Four machines, each with a quarter of the tests and its own database, account and dev server. As one
+  # job the 459 tests took up to 28 of its 30 minutes in December 2026, and as three the first took 15 of
+  # 20 on a slow machine. Files are never split, so the tests inside one still run in order. When a part
+  # nears its limit, add a machine: change `part`, `name` and `--shard` together.
   e2e-part:
-    name: e2e part ${{ matrix.part }} of 3
+    name: e2e part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       # One part's failure must not hide what the others would have found.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -160,7 +160,7 @@ jobs:
         run: .github/scripts/start-ollama.sh
 
       - name: Run the e2e suite against a real server, DB and model
-        run: pnpm test:e2e --shard=${{ matrix.part }}/3
+        run: pnpm test:e2e --shard=${{ matrix.part }}/4
 
       - name: Upload the Playwright report on failure
         if: failure()
