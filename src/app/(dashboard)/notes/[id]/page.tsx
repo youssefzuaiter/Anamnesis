@@ -369,6 +369,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
                       mimeType: attachment.mimeType,
                       size: `${Math.max(1, Math.round(attachment.byteSize / 1024))} KB`,
                       isImage: attachment.mimeType.startsWith("image/"),
+                      inText: note.content.includes(`/api/attachments/${attachment.id}`),
                     }))}
                   />
                 </section>

@@ -278,6 +278,11 @@ export async function NoteContent({
         {linkify(children)}
       </td>
     ),
+    // Only this app's own images load (the page's CSP). A tall phone screenshot is held to the height of the window.
+    img: ({ src, alt }) => (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt={alt ?? ""} decoding="async" className="inline-block h-auto max-h-[80vh] w-auto max-w-full rounded-lg" />
+    ),
     hr: () => <hr className="border-border-subtle" />,
   };
 

@@ -15,6 +15,8 @@ export type AttachmentRow = {
   mimeType: string;
   size: string;
   isImage: boolean;
+  /** The note's saved text shows it. */
+  inText: boolean;
 };
 
 function UploadButton() {
@@ -78,7 +80,7 @@ export function NoteAttachments({
                 type="button"
                 disabled={pending}
                 onClick={() => {
-                  if (!confirm(`Remove “${attachment.filename}”?`)) return;
+                  if (!confirm(`Remove “${attachment.filename}”?${attachment.inText ? " It is shown in the note's text, and will be missing there." : ""}`)) return;
                   startTransition(async () => {
                     await deleteAttachmentAction(attachment.id);
                     router.refresh();

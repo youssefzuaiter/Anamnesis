@@ -1651,6 +1651,26 @@ Typing `[[` or `![[` in the note editor lists up to 8 of the caller's note title
 - **Not built:** headings after `#`, a list in the locked-note or task text boxes. **Not verified:** a real phone with its keyboard open, Safari and Firefox, a screen reader. A pick, like a block,
   probably clears the text box's undo history. **Not run locally:** `pnpm build`, the whole e2e suite, the evals; CI runs them.
 
+### Images in a note's text (ROADMAP item 81)
+
+An image pasted, dropped or picked with **Add image** (a phone has no drag and drop) is stored as an attachment of the note, and `![name](/api/attachments/<id>)` is written at
+the caret. No migration. The text is saved with the note as usual.
+
+- **One way in.** `attachment-service.ts` (`attachFile`) serves the Files tab and `uploadNoteImageAction`: size, type, the caller's own live note, not locked.
+- **New check, for both: the bytes decide** (`sniffImage`, shared with the vault import). A page that calls itself a PNG is refused; a JPEG named `.png` is stored as a JPEG. If the row
+  cannot be written the file is removed again.
+- **`lib/note-images.ts` (pure).** Words copied with a picture of themselves (a spreadsheet) paste as words. A file name keeps letters, digits and `. , ' -` only, so it cannot write Markdown.
+  Typing goes on during an upload: the image goes where it was put, or at the end if the text on both sides has changed.
+- **A new note must be created first**, and says so: an attachment belongs to a note. Holding files until the note exists would lose them with a draft.
+- **Drop goes to the caret**, not under the pointer. At most 10 images at once. Removing a file that the text shows says so in its question.
+- **Security (own reading and replay).** The real request with no session, for another account's note and with a path as the id stored nothing; the image is 401 without a session; an
+  unchanged request worked. Images still load from this origin only (CSP). A photo keeps its metadata, place included, as attachments always did.
+- **Checked.** 6 unit, 5 integration, 7 browser tests; 13 rules broken on purpose, all caught (the size limit only after its test was corrected). 1280 and 375, light and dark.
+- **Not built:** in the **vault zip and folder sync** the text keeps this app's address, so Obsidian does not show the image in place, and a vault imported into another account has the file
+  under Files but a gap in the text. Resizing, and images in locked notes. **Not verified:** a real phone, Safari and Firefox, a real clipboard or Finder drag (tests send the browser events
+  with real files). Inserting probably clears undo, like a block. **Not run locally:** `pnpm build`, the whole e2e suite, the evals; CI runs them.
+- **Seen once, cause not found:** `link-titles.spec.ts` ("moving the caret") failed in 1 of about 130 runs, no list after typing `[[`; slow scripts and a slow processor did not bring it back.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex
@@ -4845,6 +4865,7 @@ src/
 │   ├── ics.ts               # Pure RFC 5545 reader for calendar subscription feeds
 │   ├── day-planner.ts       # Pure free-interval + priority scheduling arithmetic
 │   ├── grades.ts            # Pure course-mark arithmetic over Assessment rows
+│   ├── note-images.ts       # Images put in a note's text: checks, Markdown, place (pure)
 │   ├── attachment-store.ts  # On-disk attachment storage, allowlisted MIME types
 │   └── config.ts            # Fail-fast validated environment configuration
 tests/ai/evals.ts            # AI evaluation & guardrail benchmarks
