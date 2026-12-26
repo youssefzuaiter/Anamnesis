@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { openNoteTab } from "./note-page";
 
 /**
@@ -485,11 +488,20 @@ test("a note whose code nests absurdly deep falls back to plain text instead of 
 }) => {
   // About 4,000 nested template-literal substitutions overflow the stack while
   // the page is rendered. No one writes this, but an imported file can hold it.
-  await createNote(
-    page,
-    `Deep ${Date.now()}`,
-    "```typescript\n" + "`${".repeat(4000) + "\n```",
-  );
+  // Put in the database, not saved through the form: saving waits for the model to index these 12,000 characters of symbols, which took
+  // 14 to 34 seconds on CI and once over a minute, and this is about drawing the note.
+  const id = randomUUID();
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO "Note" ("id","userId","title","content","updatedAt") SELECT $1, "id", $3, $4, now() FROM "User" WHERE "email" = $2`,
+      [id, readFileSync("tests/e2e/.auth/email.txt", "utf8").trim(), `Deep ${Date.now()}`, "```typescript\n" + "`${".repeat(4000) + "\n```"],
+    );
+  } finally {
+    await client.end();
+  }
+  await page.goto(`/notes/${id}`);
   await expect(main(page)).toContainText("could not be displayed as formatted text");
   // The way back to the editor must survive.
   await expect(main(page).getByRole("button", { name: /^edit$/i })).toBeVisible();

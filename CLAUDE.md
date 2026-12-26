@@ -1730,6 +1730,9 @@ caught. The outage itself has no automated test (the browser tests share one dat
 share and sign-in, signed in and out, and "Try again" worked once it was back. The root-layout page was checked by its text, theme and recovery, with a temporary
 fault; the development overlay covered it in the screenshots. **Not checked:** a production build.
 
+**A test that failed on this PR's CI** was not about it: the absurdly deep note (`workspace.spec.ts`) was saved through the form, which waits for the model to index
+it (14 to 34 s on CI, once over 60). It is now put in the database, as the test is about drawing. A test that needs a big or odd note should do the same.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex
