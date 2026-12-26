@@ -18,6 +18,8 @@ function single(params: URLSearchParams, name: string): string | undefined {
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const target = shareTarget(sharedLink({ url: single(params, "url"), text: single(params, "text") }));
-  if (!(await getSessionUserId())) redirect(`/login?next=${encodeURIComponent(target)}`);
+  // If the sign-in cannot be checked, go on to the page: it says what is wrong and offers to try again, which a route cannot.
+  const signedIn = await getSessionUserId().catch(() => true);
+  if (!signedIn) redirect(`/login?next=${encodeURIComponent(target)}`);
   redirect(target);
 }

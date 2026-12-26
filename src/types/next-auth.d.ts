@@ -5,6 +5,8 @@ declare module "next-auth" {
     user: { id: string } & DefaultSession["user"];
     /** The id of this browser's AuthSession row (services/session-service.ts). */
     sessionId?: string;
+    /** The database could not be asked whether this session is still good; it then has no user. */
+    unchecked?: boolean;
   }
 }
 

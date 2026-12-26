@@ -1,10 +1,11 @@
 import "server-only";
 import { auth } from "@/auth";
 import { AppError } from "@/lib/api-response";
+import { accountOf } from "@/lib/session-check";
 
+/** Null when nobody is signed in; throws when the database could not say. */
 export async function getSessionUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  return accountOf(await auth());
 }
 
 /**

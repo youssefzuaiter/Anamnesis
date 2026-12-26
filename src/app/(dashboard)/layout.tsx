@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { requireUserId } from "@/lib/session";
+import { getSessionUserId } from "@/lib/session";
 import { CommandPalette } from "@/components/command-palette";
 import { getAreasSetting } from "@/repositories/profile-repository";
 import { parseAreas } from "@/lib/areas";
@@ -20,9 +20,9 @@ import { countDueBy } from "@/repositories/task-repository";
 import { countDue } from "@/repositories/flashcard-repository";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
+  const userId = await getSessionUserId();
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const userId = await requireUserId();
+  if (!userId || !session?.user) redirect("/login");
 
   const displayName = session.user.name ?? session.user.email ?? "Account";
   const now = new Date();
