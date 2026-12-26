@@ -19,6 +19,7 @@ import { BlockMenu, optionId } from "@/components/block-menu";
 import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
 import { useLinkSuggest } from "@/components/link-suggest";
+import { useNoteImages } from "@/components/note-images";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
 import { NoteConflict } from "@/components/note-conflict";
 import { changedFields, fieldsOf, fingerprint, newPlace, sameFields, type DraftFields } from "@/lib/note-draft";
@@ -336,6 +337,16 @@ export function NoteEditor<T>({
     onPick: (text, at) => place(text, at, at),
   });
 
+  /** Where a button's insertion goes: the caret, or the end of a note nobody has clicked into. */
+  const buttonPlace = () => (caretPlaced.current ? (contentRef.current?.selectionEnd ?? content.length) : content.length);
+
+  const images = useNoteImages({
+    field: contentRef,
+    noteId: draft.noteId,
+    caretForButton: buttonPlace,
+    onInsert: (text, at) => (at === null ? setContent(text) : place(text, at, at)),
+  });
+
   function openTable(from: number, to: number) {
     setButton(null);
     setTableDialog({ mode: "insert", from, to, table: newTable(3, 3) });
@@ -382,9 +393,8 @@ export function NoteEditor<T>({
   }
 
   function openButtonMenu() {
-    const field = contentRef.current;
     setActive(0);
-    setButton({ query: "", at: caretPlaced.current ? (field?.selectionEnd ?? content.length) : content.length });
+    setButton({ query: "", at: buttonPlace() });
     requestAnimationFrame(() => filterRef.current?.focus());
   }
 
@@ -515,6 +525,7 @@ export function NoteEditor<T>({
           >
             Insert block
           </button>
+          {images.button}
           {inTable && (
             <button
               type="button"
@@ -528,7 +539,7 @@ export function NoteEditor<T>({
           )}
           <span className="text-xs text-text-muted">
             Type <kbd className="rounded bg-surface-subtle px-1 font-mono">/</kbd> on an empty line for the same menu,{" "}
-            <kbd className="rounded bg-surface-subtle px-1 font-mono">[[</kbd> to link a note.
+            <kbd className="rounded bg-surface-subtle px-1 font-mono">[[</kbd> to link a note. Paste or drop an image into the text.
           </span>
         </div>
 
@@ -610,10 +621,12 @@ export function NoteEditor<T>({
             rows={16}
             aria-label="Note content"
             {...links.aria}
-            className="block w-full resize-y rounded-lg border border-control bg-surface px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
+            {...images.handlers}
+            className={`block w-full resize-y rounded-lg border bg-surface ${images.over ? "border-accent ring-2 ring-accent" : "border-control"} px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none`}
           />
           {links.menu}
         </div>
+        {images.status}
 
         <div className="flex flex-wrap items-center gap-3">
           <input

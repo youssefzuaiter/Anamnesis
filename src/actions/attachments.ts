@@ -4,14 +4,10 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/session";
 import { type ApiResponse, ok, fail, toApiResponse } from "@/lib/api-response";
-import {
-  putAttachment,
-  deleteAttachment,
-  isAllowedType,
-  MAX_ATTACHMENT_BYTES,
-} from "@/lib/attachment-store";
+import { deleteAttachment } from "@/lib/attachment-store";
+import { imageMarkdown } from "@/lib/note-images";
+import { attachFile } from "@/services/attachment-service";
 import * as attachmentRepository from "@/repositories/attachment-repository";
-import { getNote } from "@/repositories/note-repository";
 
 export async function uploadAttachmentAction(
   noteId: string,
@@ -25,43 +21,32 @@ export async function uploadAttachmentAction(
   if (!(file instanceof File) || file.size === 0) {
     return fail("VALIDATION_ERROR", "Choose a file to attach.");
   }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    return fail(
-      "VALIDATION_ERROR",
-      `That file is over the ${MAX_ATTACHMENT_BYTES / (1024 * 1024)}MB limit.`,
-    );
-  }
-  if (!isAllowedType(file.type)) {
-    return fail(
-      "VALIDATION_ERROR",
-      "Images, PDFs and plain text files can be attached.",
-    );
-  }
 
   try {
-    const userId = await requireUserId();
-    // The note must be the caller's own — the id came from the browser.
-    const note = await getNote(userId, parsedId.data);
-    if (!note) return fail("RESOURCE_NOT_FOUND", "That note no longer exists.");
-    // A file attached to a locked note would sit on the disk unencrypted beside a note that is not.
-    if (note.locked) return fail("FORBIDDEN", "This note is locked, so files cannot be attached. Remove the lock first.");
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const storageKey = await putAttachment(bytes, file.type);
-
-    await attachmentRepository.createAttachment(userId, {
-      noteId: note.id,
-      filename: file.name.slice(0, 200),
-      mimeType: file.type,
-      byteSize: file.size,
-      storageKey,
-    });
+    await attachFile(await requireUserId(), parsedId.data, file);
   } catch (error) {
     return toApiResponse(error);
   }
 
   revalidatePath(`/notes/${parsedId.data}`);
   return ok(null);
+}
+
+/** Stores an image pasted or dropped into a note's text and answers with the Markdown that shows it. The text itself is not saved. */
+export async function uploadNoteImageAction(noteId: string, formData: FormData): Promise<ApiResponse<{ markdown: string }>> {
+  const parsedId = z.uuid().safeParse(noteId);
+  if (!parsedId.success) return fail("VALIDATION_ERROR", "Unknown note.");
+  // A forged call may send anything as the form.
+  const file = formData instanceof FormData ? formData.get("file") : null;
+  if (!(file instanceof File)) return fail("VALIDATION_ERROR", "Choose an image.");
+
+  try {
+    const saved = await attachFile(await requireUserId(), parsedId.data, file, { imageOnly: true });
+    revalidatePath(`/notes/${parsedId.data}`);
+    return ok({ markdown: imageMarkdown(saved.filename, saved.id) });
+  } catch (error) {
+    return toApiResponse(error);
+  }
 }
 
 export async function deleteAttachmentAction(

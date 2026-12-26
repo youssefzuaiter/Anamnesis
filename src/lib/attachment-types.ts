@@ -28,3 +28,15 @@ BY_EXTENSION.set("jpeg", "image/jpeg");
 export function mimeForExtension(ext: string): string | null {
   return BY_EXTENSION.get(ext.replace(/^\./, "").toLowerCase()) ?? null;
 }
+
+const holds = (bytes: Uint8Array, at: number, signature: number[]) => signature.every((byte, i) => bytes[at + i] === byte);
+const word = (bytes: Uint8Array, at: number, text: string) => holds(bytes, at, [...text].map((c) => c.charCodeAt(0)));
+
+/** Which of the four image types these bytes begin as, or null. A file's name and the type a browser sends are only claims. */
+export function sniffImage(bytes: Uint8Array): string | null {
+  if (holds(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (holds(bytes, 0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (word(bytes, 0, "GIF87a") || word(bytes, 0, "GIF89a")) return "image/gif";
+  if (word(bytes, 0, "RIFF") && word(bytes, 8, "WEBP")) return "image/webp";
+  return null;
+}

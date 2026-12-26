@@ -4,7 +4,7 @@
 // is trusted: every scan is bounded and linear, and nothing in a file is an id, an owner or a path.
 
 import { createHash } from "node:crypto";
-import { mimeForExtension } from "@/lib/attachment-types";
+import { mimeForExtension, sniffImage } from "@/lib/attachment-types";
 import { normalizeLineBreaks } from "@/lib/note-text";
 import { MAX_NOTE_LENGTH } from "@/lib/see-also";
 import { VAULT } from "@/lib/vault";
@@ -294,9 +294,6 @@ export function parseNoteFile(path: string, raw: string): ParsedNote | { skip: s
 
 // --- attachments --------------------------------------------------------------------------------
 
-const startsWith = (bytes: Uint8Array, signature: number[], at = 0) => signature.every((byte, i) => bytes[at + i] === byte);
-const ascii = (bytes: Uint8Array, at: number, word: string) => startsWith(bytes, [...word].map((c) => c.charCodeAt(0)), at);
-
 /**
  * The mime type of a file when its bytes are what its extension says, else null. The extension
  * alone is a claim from a file the person picked; this is what makes it a PNG before it is stored
@@ -308,13 +305,10 @@ export function sniffAttachment(fileName: string, bytes: Uint8Array): string | n
   if (!mime) return null;
   switch (mime) {
     case "image/png":
-      return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ? mime : null;
     case "image/jpeg":
-      return startsWith(bytes, [0xff, 0xd8, 0xff]) ? mime : null;
     case "image/gif":
-      return ascii(bytes, 0, "GIF87a") || ascii(bytes, 0, "GIF89a") ? mime : null;
     case "image/webp":
-      return ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP") ? mime : null;
+      return sniffImage(bytes) === mime ? mime : null;
     case "application/pdf":
       return Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(1024, bytes.length)).includes("%PDF-") ? mime : null;
     default: {
