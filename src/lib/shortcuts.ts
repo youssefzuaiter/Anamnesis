@@ -43,6 +43,7 @@ export type AnywhereShortcut = { label: string; keys: readonly string[] };
 export const ANYWHERE_SHORTCUTS: readonly AnywhereShortcut[] = [
   { label: "Search and jump to anything", keys: ["⌘", "K"] },
   { label: "Ask the assistant", keys: ["⌘", "J"] },
+  { label: "Change the view while editing a note", keys: ["⌘", "E"] },
   { label: "Show this list", keys: ["?"] },
   { label: "Close a panel", keys: ["Esc"] },
 ];

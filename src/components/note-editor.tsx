@@ -19,6 +19,7 @@ import { BlockMenu, optionId } from "@/components/block-menu";
 import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
 import { useLinkSuggest } from "@/components/link-suggest";
+import { useLivePreview } from "@/components/live-preview";
 import { useNoteImages } from "@/components/note-images";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
 import { NoteConflict } from "@/components/note-conflict";
@@ -347,6 +348,8 @@ export function NoteEditor<T>({
     onInsert: (text, at) => (at === null ? setContent(text) : place(text, at, at)),
   });
 
+  const preview = useLivePreview({ field: contentRef, content, caret, onText: setContent, onCaret: setCaret });
+
   function openTable(from: number, to: number) {
     setButton(null);
     setTableDialog({ mode: "insert", from, to, table: newTable(3, 3) });
@@ -451,7 +454,7 @@ export function NoteEditor<T>({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div {...preview.root} className="flex flex-col gap-3">
       {offer && (
         <DraftNotice
           label="Unfinished note"
@@ -494,14 +497,16 @@ export function NoteEditor<T>({
       >
         {initial && <input ref={baseField} type="hidden" name="base" value={base} readOnly />}
         {templatePicker && (
-          <TemplatePicker
-            templates={NOTE_TEMPLATES}
-            selectedId={templateId}
-            pendingName={pendingId === null ? null : getTemplate(pendingId).name}
-            onPick={pickTemplate}
-            onReplace={replaceWithPending}
-            onKeep={keepMyText}
-          />
+          <div data-chrome>
+            <TemplatePicker
+              templates={NOTE_TEMPLATES}
+              selectedId={templateId}
+              pendingName={pendingId === null ? null : getTemplate(pendingId).name}
+              onPick={pickTemplate}
+              onReplace={replaceWithPending}
+              onKeep={keepMyText}
+            />
+          </div>
         )}
 
         <input
@@ -512,35 +517,47 @@ export function NoteEditor<T>({
           required
           maxLength={200}
           aria-label="Note title"
+          // Hidden only once it has a title: a browser cannot point at a required field that is not there.
+          hidden={preview.full && title.trim() !== ""}
           className="w-full rounded-lg border border-control bg-surface px-3 py-2.5 text-lg font-semibold text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
         />
 
-        <div className="-mb-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => (button ? closeButtonMenu() : openButtonMenu())}
-            aria-expanded={button !== null}
-            aria-controls={button !== null ? menuId : undefined}
-            className="min-h-11 rounded-lg border border-control bg-surface px-3.5 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle"
-          >
-            Insert block
-          </button>
-          {images.button}
-          {inTable && (
-            <button
-              type="button"
-              onClick={() =>
-                setTableDialog({ mode: "edit", from: inTable.from, to: inTable.to, table: inTable.table })
-              }
-              className="min-h-11 rounded-lg border border-control bg-surface px-3.5 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle"
-            >
-              Edit this table
-            </button>
+        <div className="-mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {preview.view !== "read" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => (button ? closeButtonMenu() : openButtonMenu())}
+                  aria-expanded={button !== null}
+                  aria-controls={button !== null ? menuId : undefined}
+                  className="min-h-11 rounded-lg border border-control bg-surface px-3.5 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle"
+                >
+                  Insert block
+                </button>
+                {images.button}
+                {inTable && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTableDialog({ mode: "edit", from: inTable.from, to: inTable.to, table: inTable.table })
+                    }
+                    className="min-h-11 rounded-lg border border-control bg-surface px-3.5 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle"
+                  >
+                    Edit this table
+                  </button>
+                )}
+              </>
+            )}
+            {preview.outline}
+          </div>
+          {preview.views}
+          {preview.view !== "read" && (
+            <span className="w-full text-xs text-text-muted">
+              Type <kbd className="rounded bg-surface-subtle px-1 font-mono">/</kbd> on an empty line for the same menu,{" "}
+              <kbd className="rounded bg-surface-subtle px-1 font-mono">[[</kbd> to link a note. Paste or drop an image into the text.
+            </span>
           )}
-          <span className="text-xs text-text-muted">
-            Type <kbd className="rounded bg-surface-subtle px-1 font-mono">/</kbd> on an empty line for the same menu,{" "}
-            <kbd className="rounded bg-surface-subtle px-1 font-mono">[[</kbd> to link a note. Paste or drop an image into the text.
-          </span>
         </div>
 
         {(button !== null || slashOpen) && (
@@ -584,48 +601,53 @@ export function NoteEditor<T>({
           </div>
         )}
 
-        <div className="relative">
-          <textarea
-            ref={contentRef}
-            name="content"
-            value={content}
-            onChange={(event) => {
-              setContent(event.target.value);
-              setCaret(event.target.selectionStart);
-              setActive(0);
-              links.typed(event.target.value, event.target.selectionStart);
-              // A dismissal lasts only while that slash is still there.
-              if (!slashTrigger(event.target.value, event.target.selectionStart)) setDismissedAt(null);
-            }}
-            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-            // Going back to the text ends the Insert block menu: its insertion point
-            // was where the caret was when it opened, and the text may change from here.
-            onFocus={() => {
-              caretPlaced.current = true;
-              setButton(null);
-            }}
-            onBlur={links.left}
-            onScroll={links.scrolled}
-            onKeyDown={(event) => {
-              links.keyDown(event);
-              if (slashOpen)
-                menuKey(event, () => {
-                  if (trigger) setDismissedAt(trigger.from);
-                });
-            }}
-            aria-controls={slashOpen ? menuId : undefined}
-            aria-haspopup={slashOpen ? "listbox" : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={slashOpen && activeBlock ? optionId(menuId, activeBlock) : undefined}
-            placeholder="Start writing…"
-            rows={16}
-            aria-label="Note content"
-            {...links.aria}
-            {...images.handlers}
-            className={`block w-full resize-y rounded-lg border bg-surface ${images.over ? "border-accent ring-2 ring-accent" : "border-control"} px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none`}
-          />
-          {links.menu}
-        </div>
+        {preview.lay(
+          <div className="relative">
+            <textarea
+              ref={contentRef}
+              name="content"
+              value={content}
+              onChange={(event) => {
+                setContent(event.target.value);
+                setCaret(event.target.selectionStart);
+                setActive(0);
+                links.typed(event.target.value, event.target.selectionStart);
+                // A dismissal lasts only while that slash is still there.
+                if (!slashTrigger(event.target.value, event.target.selectionStart)) setDismissedAt(null);
+              }}
+              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+              // Going back to the text ends the Insert block menu: its insertion point
+              // was where the caret was when it opened, and the text may change from here.
+              onFocus={() => {
+                caretPlaced.current = true;
+                setButton(null);
+              }}
+              onBlur={links.left}
+              onScroll={() => {
+                links.scrolled();
+                preview.scrolled();
+              }}
+              onKeyDown={(event) => {
+                links.keyDown(event);
+                if (slashOpen)
+                  menuKey(event, () => {
+                    if (trigger) setDismissedAt(trigger.from);
+                  });
+              }}
+              aria-controls={slashOpen ? menuId : undefined}
+              aria-haspopup={slashOpen ? "listbox" : undefined}
+              aria-autocomplete="list"
+              aria-activedescendant={slashOpen && activeBlock ? optionId(menuId, activeBlock) : undefined}
+              placeholder="Start writing…"
+              rows={16}
+              aria-label="Note content"
+              {...links.aria}
+              {...images.handlers}
+              className={`block w-full resize-y rounded-lg border bg-surface ${images.over ? "border-accent ring-2 ring-accent" : "border-control"} ${preview.fieldClass} px-3 py-2.5 font-mono text-sm leading-relaxed text-text placeholder:text-text-faint focus:border-accent focus:outline-none`}
+            />
+            {links.menu}
+          </div>,
+        )}
         {images.status}
 
         <div className="flex flex-wrap items-center gap-3">

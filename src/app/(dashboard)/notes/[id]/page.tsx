@@ -12,14 +12,13 @@ import { listCourseOptions } from "@/repositories/course-repository";
 import { scopeHref } from "@/lib/assistant-scope";
 import { quizHref } from "@/lib/quiz";
 import { getSettings } from "@/services/focus-service";
+import { EDITOR_PAGE } from "@/components/editor-page";
 import { FocusTracker } from "@/components/focus-tracker";
 import {
   getOutgoingLinks,
   getBacklinks,
 } from "@/repositories/link-repository";
-import { resolveEmbeds, resolveLinkTargets } from "@/services/embed-service";
-import { parseWikiLinks } from "@/lib/wiki-links";
-import type { LinkTarget } from "@/lib/note-places";
+import { readingContext } from "@/services/note-render-service";
 import { NoteLinks } from "@/components/note-links";
 import { listForNote } from "@/repositories/flashcard-repository";
 import { CardMaker } from "@/components/card-maker";
@@ -40,16 +39,13 @@ import { TabFlag } from "@/components/tab-flag";
 import { RAIL_CARD } from "@/components/rail-card";
 import { TodoCard } from "@/components/todo-card";
 import { proposeTodoTasks } from "@/services/todo-service";
-import { normalizeTitle } from "@/lib/wiki-links";
 import { PrintButton } from "@/components/print-button";
 import { NoteAround } from "@/components/note-around";
 import { NoteProperties } from "@/components/note-properties";
 import { noteProperties } from "@/services/note-property-service";
 import { NoteMoreMenu } from "@/components/note-more-menu";
 import { MENU_ITEM } from "@/components/menu-item";
-import { citedKeys } from "@/lib/citations";
 import { splitPdfPages } from "@/lib/pdf-pages";
-import { referencesByKeys } from "@/services/reference-service";
 import { citationContext } from "@/components/note-citations";
 
 
@@ -96,32 +92,19 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   }
   const todoTitles = await proposeTodoTasks(userId, note.id);
 
-  const cited = citedKeys(note.content);
-  const [projects, courses, outgoing, backlinks, titles, focusSwitches, cards, attachments, references, propertyView, resurface] =
+  const [projects, courses, outgoing, backlinks, reading, focusSwitches, cards, attachments, propertyView, resurface] =
     await Promise.all([
       listProjectOptions(userId),
       listCourseOptions(userId),
       getOutgoingLinks(userId, note.id),
       getBacklinks(userId, note.id),
-      Promise.resolve(parseWikiLinks(note.content)),
+      readingContext(userId, note.content),
       getSettings(userId),
       listForNote(userId, note.id),
       listAttachments(userId, note.id),
-      referencesByKeys(userId, cited),
       noteProperties(userId, note.id),
       resurfaceStatus(userId, note.id),
     ]);
-  const [targets, embeds] = await Promise.all([
-    resolveLinkTargets(userId, titles),
-    resolveEmbeds(userId, note.content),
-  ]);
-
-  // Normalized title -> id, so the renderer can turn [[Title]] into a real link
-  // without re-querying per link.
-  const linkTargets: Record<string, LinkTarget | null> = {};
-  for (const title of titles) linkTargets[normalizeTitle(title)] = targets.get(normalizeTitle(title)) ?? null;
-  const unresolved = titles.filter((title) => !linkTargets[normalizeTitle(title)]);
-
   const updateThisNote = updateNoteAction.bind(null, note.id);
   const course = courses.find((option) => option.id === note.courseId);
   const project = projects.find((option) => option.id === note.projectId);
@@ -132,10 +115,11 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const heading = "mb-1.5 text-xs font-semibold text-text-faint";
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className={EDITOR_PAGE}>
       <article className="min-w-0">
         <nav
           aria-label="Breadcrumb"
+          data-chrome
           className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-text-faint print:hidden"
         >
           <span className="min-w-0 truncate">
@@ -149,7 +133,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
 
         {/* The few things done to a note often; the rest are under More. New card lives here, not in the cards tab, because its
             selection tray and dialog must stay on screen whichever tab is open. */}
-        <div role="group" aria-label="Note actions" className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <div data-chrome role="group" aria-label="Note actions" className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
           <LockButton
             noteId={note.id}
             title={note.title}
@@ -222,9 +206,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
             body={
               <NoteContent
                 content={note.content}
-                links={linkTargets}
-                embeds={embeds}
-                citations={citationContext(references.map((fields) => ({ id: fields.id, fields })), cited)}
+                links={reading.links}
+                embeds={reading.embeds}
+                citations={citationContext(reading.references.map((fields) => ({ id: fields.id, fields })), reading.cited)}
               />
             }
             editor={
@@ -258,7 +242,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       </article>
 
       {/* Everything below is about the note, not part of it. In the DOM it follows the note itself. */}
-      <section aria-labelledby="around-heading" className="mt-10 print:hidden">
+      <section data-chrome aria-labelledby="around-heading" className="mt-10 print:hidden">
         <div aria-hidden="true" className="mb-5 flex items-center gap-3 text-xs font-bold tracking-wide text-text-faint">
           <span className="h-px flex-1 bg-border-subtle" />
           END OF NOTE
@@ -284,7 +268,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
               content: (
                 <>
                   <section className={RAIL_CARD} aria-label="Links">
-                    <NoteLinks outgoing={outgoing} backlinks={backlinks} unresolved={unresolved} />
+                    <NoteLinks outgoing={outgoing} backlinks={backlinks} unresolved={reading.unresolved} />
                   </section>
                   <Suspense fallback={<SuggestionsLoading />}>
                     <NoteSuggestions userId={userId} noteId={note.id} />

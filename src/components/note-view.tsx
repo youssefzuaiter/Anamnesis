@@ -49,7 +49,7 @@ export function NoteView({
   if (editing) {
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex justify-end">
+        <div data-chrome className="flex justify-end">
           <button
             type="button"
             onClick={() => {

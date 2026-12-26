@@ -50,7 +50,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           <AppSidebar displayName={displayName} badges={badges} areas={areas} />
 
           <div className="flex min-w-0 flex-1 flex-col print:block">
-            <header className="flex min-h-14 items-center print:hidden justify-between gap-3 px-4 sm:justify-end sm:px-8">
+            <header data-chrome className="flex min-h-14 items-center print:hidden justify-between gap-3 px-4 sm:justify-end sm:px-8">
               <Link href="/" aria-label="Anamnesis, go to Today" className="sm:hidden">
                 <BrandLockup height={40} />
               </Link>

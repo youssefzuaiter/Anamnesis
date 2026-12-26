@@ -179,6 +179,26 @@ input[type="radio"] {
   overflow-y: hidden;
 }
 
+/* The preview beside a note's text: the part the caret is in is tinted, and any part can be pressed to go to its text. */
+[data-preview] [data-line] {
+  border-radius: 0.375rem;
+  cursor: text;
+}
+[data-preview] [data-line] a,
+[data-preview] summary,
+[data-preview] input[type="checkbox"] {
+  cursor: pointer;
+}
+[data-preview="both"] [data-current] {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 0.375rem var(--accent-soft);
+}
+
+/* Writing in full screen: everything around the editor steps aside. */
+body:has([data-editor-full]) [data-chrome] {
+  display: none;
+}
+
 /*
  * Callouts and toggles (ROADMAP item 63). A note's `> [!note] Title` quote is drawn as
  * a box (a `div`) or, with `-` or `+` after the kind, a native <details> toggle.

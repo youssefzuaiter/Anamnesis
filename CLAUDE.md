@@ -1733,6 +1733,34 @@ fault; the development overlay covered it in the screenshots. **Not checked:** a
 **A test that failed on this PR's CI** was not about it: the absurdly deep note (`workspace.spec.ts`) was saved through the form, which waits for the model to index
 it (14 to 34 s on CI, once over 60). It is now put in the database, as the test is about drawing. A test that needs a big or odd note should do the same.
 
+### The preview beside the text
+
+ROADMAP item 82 (designed on the Design canvas; the owner asked for seven additions to the demo and approved it). The editor shows **Write**, **Side by side** or
+**Preview**. No migration, no new dependency, and what a note stores is unchanged: plain Markdown in a plain text box.
+
+- **One renderer.** `previewNoteAction` (`actions/note-preview.tsx`) draws the unsaved text with `NoteContent` and sends the result, so maths, callouts, embeds and
+  citations look as they will and the renderers stay out of the browser. What the text points at is looked up by `readingContext` (`services/note-render-service.ts`),
+  which the note's page uses too. The action writes nothing and does not log the text. An action brings no styles, so `live-preview.tsx` imports KaTeX's itself:
+  without it, a new note showed every formula twice.
+- **Lines** (`lib/preview-marks.ts`). `markLines` runs before the reading view's plugins and puts each block in a `div` with its first and last line; `collectProblems`
+  runs after them. Everything else follows from the lines: the tint, scrolling together, a press that goes to the text, ticking.
+- **The preview is a moment behind.** It is drawn 0.4 s after typing stops, one at a time. `movedLine` finds a previewed line in newer text, and `setTask` refuses to
+  tick when that line now says something else. Text over the length limit is not sent: the editor's refusal to save is the one alert.
+- **Pressing a link goes to its text**, so an unsaved note is not left by accident; with ⌘ or Ctrl the browser opens it. An embedded note's boxes cannot be ticked.
+- **Problems** are formulas KaTeX refuses and links with no note, counted only where the reading view would show them so. Links past the first 50 are not looked up
+  and not reported.
+- **Room.** "Wide" is the editor's own width (640 px), not the window's. The page widens through `has-[[data-editor=both]]` (`components/editor-page.ts`). Full screen
+  hides whatever carries `data-chrome` (one rule in `globals.css`); mark new page furniture with it. On a Mac only ⌘E changes the view, because Ctrl+E is "end of line".
+- **Remembered in this browser:** side by side or not, and the divider. Preview alone and full screen are not.
+
+**Tests.** 10 unit (`live-preview`), 5 render (`preview-marks`), 1 integration (`note-render`: another account's note, embed and reference are not found), 7 browser
+(`live-preview.spec.ts`, on an unsaved note so they need no model). Eleven deliberate breakages: two were missed at first and are now caught. Replayed with no
+session, wrong types and 100,001 characters: refused. 100,000 characters of prose drew in 1.3 s, 9,000 task lines in 6 s (development server). Pasting thousands of
+short lines is slow in Chromium's own text box, with or without this.
+
+**Not done:** typing in the preview (it would replace the editor); the text following the preview's scrolling; a press inside a long code block going to the exact line
+(it goes to the block); the demo's small pencil on each part. **Not checked:** Safari, a real phone, a production build.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

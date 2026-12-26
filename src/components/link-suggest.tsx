@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { suggestTitlesAction } from "@/actions/search";
+import { pointIn } from "@/components/text-box";
 import { completeLink, linkTrigger, matching, type LinkTitle } from "@/lib/link-suggest";
 
 const SEARCH_AFTER_MS = 120;
@@ -135,34 +136,4 @@ function placeMenu(field: HTMLTextAreaElement, menu: HTMLElement, from: number, 
   menu.style.maxHeight = `${Math.max(100, Math.min(TALLEST, (over ? above : below) - GAP))}px`;
   menu.style.left = `${Math.max(0, Math.min(x, field.offsetWidth - menu.offsetWidth))}px`;
   menu.style.top = over ? `${y - menu.offsetHeight - GAP}px` : `${y + line + GAP}px`;
-}
-
-const COPIED = ["font", "letterSpacing", "tabSize", "textIndent", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft"] as const;
-
-/** Where the character at `index` is drawn, from the text box's own corner. A text box does not say, so a copy of it is measured. */
-function pointIn(field: HTMLTextAreaElement, index: number): { x: number; y: number; line: number } {
-  const style = getComputedStyle(field);
-  const copy = document.createElement("div");
-  for (const name of COPIED) copy.style[name] = style[name];
-  Object.assign(copy.style, {
-    position: "absolute",
-    visibility: "hidden",
-    top: "0",
-    left: "0",
-    boxSizing: "border-box",
-    width: `${field.clientWidth}px`,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "break-word",
-  });
-  const mark = document.createElement("span");
-  mark.textContent = "\u200b";
-  copy.append(field.value.slice(0, index), mark);
-  document.body.append(copy);
-  const point = {
-    x: mark.offsetLeft + field.clientLeft,
-    y: mark.offsetTop + field.clientTop - field.scrollTop,
-    line: mark.offsetHeight,
-  };
-  copy.remove();
-  return point;
 }

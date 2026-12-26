@@ -33,6 +33,7 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
     <>
       <nav
         aria-label="Primary"
+        data-chrome
         className="fixed inset-x-0 bottom-0 z-30 flex print:hidden border-t border-border-subtle bg-surface px-1 pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {MOBILE_TABS.map((tab) => {

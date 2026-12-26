@@ -6,6 +6,7 @@ import { requireUserId } from "@/lib/session";
 import { listProjectOptions } from "@/repositories/project-repository";
 import { listCourseOptions } from "@/repositories/course-repository";
 import { getSettings } from "@/services/focus-service";
+import { EDITOR_PAGE } from "@/components/editor-page";
 import { FocusTracker } from "@/components/focus-tracker";
 
 
@@ -30,8 +31,8 @@ export default async function NewNotePage({
   ]);
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <header className="mb-5">
+    <div className={EDITOR_PAGE}>
+      <header data-chrome className="mb-5">
         <Link
           href="/notes"
           className="text-sm text-text-muted transition-colors hover:text-text"
