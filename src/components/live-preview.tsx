@@ -37,6 +37,7 @@ import {
   type EditorView,
   type Problem,
 } from "@/lib/live-preview";
+import { MAX_NOTE_LENGTH } from "@/lib/see-also";
 
 /** Typing has to stop for this long before the text is drawn again. */
 const DRAW_AFTER_MS = 400;
@@ -133,7 +134,9 @@ export function useLivePreview({ field, content, caret, onText, onCaret }: Optio
   const [failed, setFailed] = useState<{ text: string; message: string } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const blank = content.trim() === "";
-  const due = view !== "write" && !blank && !drawing && drawn?.text !== content && failed?.text !== content;
+  // It would be refused, and saving says so: nothing is sent, and there is no second alert.
+  const tooLong = content.length > MAX_NOTE_LENGTH;
+  const due = view !== "write" && !blank && !tooLong && !drawing && drawn?.text !== content && failed?.text !== content;
   const first = drawn === null;
   useEffect(() => {
     if (!due) return;
@@ -442,7 +445,7 @@ export function useLivePreview({ field, content, caret, onText, onCaret }: Optio
             <div key="preview" className="flex min-w-0 flex-col">
               <p className={paneLabel}>
                 <span>Preview</span>
-                <span className="font-medium text-text-faint">{blank || late ? "" : shown?.text === content ? "Up to date" : "Updating…"}</span>
+                <span className="font-medium text-text-faint">{blank || late || tooLong ? "" : shown?.text === content ? "Up to date" : "Updating…"}</span>
               </p>
               <div className={view === "both" ? "relative min-h-0 flex-1" : `relative ${height}`}>
                 <div
@@ -462,7 +465,7 @@ export function useLivePreview({ field, content, caret, onText, onCaret }: Optio
                   className="absolute inset-0 overflow-y-auto rounded-lg border border-border-subtle bg-surface px-4 py-3"
                 >
                   {shown?.body ?? (
-                    <p className="text-sm text-text-muted">{blank ? "What you write shows here as it will read." : late ? "" : "Drawing the preview…"}</p>
+                    <p className="text-sm text-text-muted">{blank ? "What you write shows here as it will read." : late || tooLong ? "" : "Drawing the preview…"}</p>
                   )}
                 </div>
               </div>
@@ -471,7 +474,9 @@ export function useLivePreview({ field, content, caret, onText, onCaret }: Optio
         </div>
         {view !== "write" && (
           <div className="mt-2 flex min-h-11 flex-wrap items-center gap-2 text-[13px]">
-            {late ? (
+            {tooLong ? (
+              <p className="text-text-muted">Too long to preview. The preview comes back when the text is shorter.</p>
+            ) : late ? (
               <>
                 <p role="alert" className="text-danger">
                   {failed.message}

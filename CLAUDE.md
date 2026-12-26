@@ -1745,7 +1745,7 @@ ROADMAP item 82 (designed on the Design canvas; the owner asked for seven additi
 - **Lines** (`lib/preview-marks.ts`). `markLines` runs before the reading view's plugins and puts each block in a `div` with its first and last line; `collectProblems`
   runs after them. Everything else follows from the lines: the tint, scrolling together, a press that goes to the text, ticking.
 - **The preview is a moment behind.** It is drawn 0.4 s after typing stops, one at a time. `movedLine` finds a previewed line in newer text, and `setTask` refuses to
-  tick when that line now says something else.
+  tick when that line now says something else. Text over the length limit is not sent: the editor's refusal to save is the one alert.
 - **Pressing a link goes to its text**, so an unsaved note is not left by accident; with ⌘ or Ctrl the browser opens it. An embedded note's boxes cannot be ticked.
 - **Problems** are formulas KaTeX refuses and links with no note, counted only where the reading view would show them so. Links past the first 50 are not looked up
   and not reported.
@@ -1753,7 +1753,7 @@ ROADMAP item 82 (designed on the Design canvas; the owner asked for seven additi
   hides whatever carries `data-chrome` (one rule in `globals.css`); mark new page furniture with it. On a Mac only ⌘E changes the view, because Ctrl+E is "end of line".
 - **Remembered in this browser:** side by side or not, and the divider. Preview alone and full screen are not.
 
-**Tests.** 10 unit (`live-preview`), 5 render (`preview-marks`), 1 integration (`note-render`: another account's note, embed and reference are not found), 6 browser
+**Tests.** 10 unit (`live-preview`), 5 render (`preview-marks`), 1 integration (`note-render`: another account's note, embed and reference are not found), 7 browser
 (`live-preview.spec.ts`, on an unsaved note so they need no model). Eleven deliberate breakages: two were missed at first and are now caught. Replayed with no
 session, wrong types and 100,001 characters: refused. 100,000 characters of prose drew in 1.3 s, 9,000 task lines in 6 s (development server). Pasting thousands of
 short lines is slow in Chromium's own text box, with or without this.

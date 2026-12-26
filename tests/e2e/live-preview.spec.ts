@@ -134,6 +134,19 @@ test("on a phone one side shows at a time", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("text over the limit is not sent to be drawn, and the preview comes back when it is shorter", async ({ page }) => {
+  await open(page, "Words");
+  await expect(preview(page).getByText("Words")).toBeVisible();
+  let sent = 0;
+  page.on("request", (request) => (sent += request.method() === "POST" ? 1 : 0));
+  await field(page).fill("x".repeat(100_001));
+  await expect(main(page).getByText("Too long to preview.")).toBeVisible();
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+  await field(page).fill("Short again");
+  await expect(preview(page).getByText("Short again")).toBeVisible();
+  expect(sent).toBe(1);
+});
+
 test("a preview that cannot be drawn says so and can be tried again", async ({ page }) => {
   await open(page, "Words");
   await expect(preview(page).getByText("Words")).toBeVisible();
