@@ -214,7 +214,7 @@ Chosen with the owner from a survey of what the app still lacks. All free and se
 - [x] **79. A proper error page** (S). A failure showed the framework's page, and a database outage looked like being signed out. Both now say so, with "Try again". No `loading.tsx`, on purpose. See CLAUDE.md "A page that fails".
 - [x] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
 - [x] **81. Paste or drop an image into a note** (M, security). Goes through the existing attachment checks and writes the Markdown for it.
-- [ ] **82. Live preview beside the text** (M, demo). The rendered note next to the editor on a wide screen, a switch on a phone.
+- [x] **82. Live preview beside the text** (M, demo). The rendered note next to the editor on a wide screen, a switch on a phone. With it: press a part to go to its text, tick tasks, problems named, ⌘E, a movable divider, full screen and an outline. See CLAUDE.md "The preview beside the text".
 - [ ] **83. First-run guide with sample data** (M, demo). A short tour and a removable sample workspace for a new account.
 - [ ] **84. Simpler menu** (S, demo). Hide the pages you do not use; they stay reachable from the command palette.
 - [ ] **85. Better assistant search** (M, model). Exact words plus meaning; today it is vectors only (`src/lib/vector.ts`). Measure on real questions before and after.

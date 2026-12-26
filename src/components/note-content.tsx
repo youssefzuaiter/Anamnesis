@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { MarkdownAsync, type Components } from "react-markdown";
 import "katex/dist/katex.min.css"; // rehype-katex does not import its own CSS
+import type { Problem } from "@/lib/live-preview";
 import { remarkPlugins, rehypePlugins } from "@/lib/markdown";
+import { collectProblems, markLines } from "@/lib/preview-marks";
 import { wikiLinkPattern, normalizeTitle } from "@/lib/wiki-links";
 import { blockAnchor, headingAnchor, stripBlockMarker, targetHref, type LinkTarget } from "@/lib/note-places";
 import type { EmbedView } from "@/services/embed-service";
@@ -159,6 +161,7 @@ export async function NoteContent({
   embeds,
   anchors = true,
   citations,
+  problems,
 }: {
   content: string;
   /** Normalised text inside `[[...]]` → the note (and place) it resolves to, or null. */
@@ -169,6 +172,8 @@ export async function NoteContent({
   anchors?: boolean;
   /** The works this note cites (see note-citations.tsx); without it, [@key] stays text. */
   citations?: CitationContext;
+  /** For the preview beside the text box: blocks say which lines they came from, tasks can be ticked, and what cannot be shown is added here. */
+  problems?: Problem[];
 }) {
   if (!content.trim()) {
     return (
@@ -220,10 +225,23 @@ export async function NoteContent({
       if (id && plainText(body) === "") return <span id={anchors ? blockAnchor(id) : undefined} />;
       return <p id={id && anchors ? blockAnchor(id) : undefined}>{linkify(body)}</p>;
     },
-    li: ({ children }) => {
+    li: ({ children, ...rest }) => {
       const { body, id } = markedBlock(children);
-      return <li id={id && anchors ? blockAnchor(id) : undefined}>{linkify(body)}</li>;
+      const { "data-line": line, "data-end": end } = rest as { "data-line"?: number; "data-end"?: number };
+      return <li id={id && anchors ? blockAnchor(id) : undefined} data-line={line} data-end={end}>{linkify(body)}</li>;
     },
+    // In the preview a box is left to the browser between two answers, so a press shows at once.
+    ...(problems && {
+      input: ({ checked, "aria-label": name, ...rest }) => (
+        <input
+          type="checkbox"
+          defaultChecked={checked}
+          aria-label={name}
+          data-task-line={(rest as { "data-task-line"?: number })["data-task-line"]}
+          className="size-4 align-[-2px]"
+        />
+      ),
+    }),
     ul: ({ children }) => (
       <ul className="list-disc space-y-1 pl-6">{children}</ul>
     ),
@@ -296,7 +314,7 @@ export async function NoteContent({
   try {
     rendered = await MarkdownAsync({
       remarkPlugins,
-      rehypePlugins,
+      rehypePlugins: problems ? [markLines, ...rehypePlugins!, [collectProblems, { links, problems }]] : rehypePlugins,
       components,
       children: content,
     });

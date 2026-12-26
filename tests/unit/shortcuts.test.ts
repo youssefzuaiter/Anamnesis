@@ -42,7 +42,7 @@ test("every sidebar destination has a key with the same label, so a new sidebar 
 });
 
 test("the anywhere list names the four always-on keys", () => {
-  assert.deepEqual(ANYWHERE_SHORTCUTS.map((s) => s.keys.join(" ")), ["⌘ K", "⌘ J", "?", "Esc"]);
+  assert.deepEqual(ANYWHERE_SHORTCUTS.map((s) => s.keys.join(" ")), ["⌘ K", "⌘ J", "⌘ E", "?", "Esc"]);
 });
 
 test("text boxes, selects and editable regions are typing targets", () => {
