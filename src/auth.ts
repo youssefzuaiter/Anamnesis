@@ -7,6 +7,7 @@ import { config } from "@/lib/config";
 import { checkSecondFactor } from "@/services/two-factor-service";
 import { isSessionValid, startSession } from "@/services/session-service";
 import { headers } from "next/headers";
+import { checkToken, sessionFor } from "@/lib/session-check";
 
 const credentialsSchema = z.object({
   email: z.email(),
@@ -63,6 +64,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // and puts its id in the token; after that the token is good only while that row exists, so ending
     // a session (Settings, "sign out everywhere") is refused on its very next request. Returning null
     // ends the session. A token without a `sid` (made before sessions were tracked) is refused once.
+    // If the database cannot answer, the session is `unchecked`: see lib/session-check.ts.
     async jwt({ token, user }) {
       if (user) {
         if (!user.id) return null;
@@ -76,12 +78,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.sid = await startSession(user.id, agent);
         return token;
       }
-      return (await isSessionValid({ userId: token.sub, sessionId: token.sid })) ? token : null;
+      return checkToken(token, isSessionValid);
     },
     session({ session, token }) {
-      if (token.sub) session.user.id = token.sub;
-      if (typeof token.sid === "string") session.sessionId = token.sid;
-      return session;
+      return sessionFor(session, token);
     },
   },
 });

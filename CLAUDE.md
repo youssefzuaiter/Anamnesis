@@ -1538,7 +1538,7 @@ background taken from the system setting instead of the theme chosen in the app.
 
 **Tests.** 3 unit (`missing-page`), 3 browser (`missing-page.spec.ts`: the 404 status, the way back and the navigation; signed in and out; the theme
 against the opposite system setting, with no overflow at 375px). **Not done:** the browser tab keeps the page's own title ("Note · Anamnesis")
-for a missing item, because the page's metadata wins; an `error.tsx` for a page that fails. **Not run locally:** `pnpm build`, the whole e2e
+for a missing item, because the page's metadata wins. (For a page that fails, see "A page that fails".) **Not run locally:** `pnpm build`, the whole e2e
 suite, the evals and the container rehearsal; CI runs them.
 
 ### Backups on a Mac that is switched off at night
@@ -1707,6 +1707,31 @@ All times are this Mac, `next dev`, often with other work running, so read them 
   is the number of tasks drawn, not notes. Not measured: import, export, vault zip, folder sync and a full re-index at this size, and a production build.
 - **Checked.** Tests: `sql-text` 3, `graph-pick` 5, `graph-layout` 4 more, `many-notes` 10 integration and 3 browser. Seventeen deliberate breakages: two were missed at
   first (one was the first search step ignoring whose notes they are, hidden by the second step) and are now caught. Hostile text of 100,000 characters: under 0.7 s.
+
+### A page that fails
+
+ROADMAP item 79. A failure showed the framework's own page. Now it is said in the app's words, with "Try again" and a way out.
+
+- **Three files, one message** (`components/failed-page.tsx`). `(dashboard)/error.tsx` keeps the navigation; `app/error.tsx` stands alone, for sign-in, capture and
+  the dashboard's own frame (its counts come from the database, so when that is down the frame is what fails); `app/global-error.tsx` replaces the whole document
+  when the root layout fails, so it imports the styles and sets the theme itself, in the system's font.
+- **What it says.** Never the error's text, only Next's digest as "Reference", which is in the server's log. "Try again" is `retry()`, which asks the server again.
+  "Go to ..." is a plain `<a>`, a full load, because moving between pages may be what broke.
+- **A tab left open across an update** asks for files or actions that are gone; drawing it again cannot help, so the button loads the page again (`isOutdatedPage`).
+  A dropped connection looks the same, so the text says "probably".
+- **An outage looked like being signed out.** The Auth.js `jwt` callback asks the database on every request, and Auth.js turns an error there into "no session":
+  with Postgres down, every page sent a signed-in person to the sign-in form. `lib/session-check.ts` now marks such a session `unchecked`. It carries **no user**, so
+  code that only looks for an id still refuses it, and `getSessionUserId` throws `INTEGRATION_ERROR`, so pages show the failure page and actions say the database is
+  not answering. Read the account through `getSessionUserId` / `requireUserId`, not `auth()`, or an outage reads as signed out again.
+- **No `loading.tsx`, on purpose.** It makes Next send the page before the item is looked up, so a missing note would answer 200 instead of 404.
+
+**Tests.** 8 unit (`page-error`, `session-check`), 4 browser (`failed-page.spec.ts`; an event dated `infinity` makes only its own page fail). Nine deliberate breakages, all
+caught. The outage itself has no automated test (the browser tests share one database): it was checked by hand with a relay that cut the connection, on a page, capture,
+share and sign-in, signed in and out, and "Try again" worked once it was back. The root-layout page was checked by its text, theme and recovery, with a temporary
+fault; the development overlay covered it in the screenshots. **Not checked:** a production build.
+
+**A test that failed on this PR's CI** was not about it: the absurdly deep note (`workspace.spec.ts`) was saved through the form, which waits for the model to index
+it (14 to 34 s on CI, once over 60). It is now put in the database, as the test is about drawing. A test that needs a big or odd note should do the same.
 
 ## Layout gotcha
 
