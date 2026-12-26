@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
 import { embedQuery } from "@/lib/ollama";
 import {
   indexEntity,
@@ -58,27 +57,18 @@ export async function syncNoteLinks(userId: string, note: Note): Promise<void> {
   );
 }
 
-const MAX_REFERRERS = 50;
+const MAX_REFERRERS = 500;
 
 /**
  * A `[[Thesis outline]]` written before that note exists resolves to nothing, so
- * creating or renaming a note has to re-resolve everyone who mentions its title
+ * creating or renaming a note has to re-resolve everyone who links to its title
  * — otherwise those links would stay broken until each referrer was edited by
- * hand.
+ * hand. Only notes that write it as a link: looking for the plain words found
+ * hundreds of notes for a title like "Energy", and stopped before the right one.
  */
 async function resyncReferrers(userId: string, title: string, skipId: string) {
-  const trimmed = title.trim();
-  if (!trimmed) return;
-
-  const referrers = await prisma.note.findMany({
-    where: {
-      userId,
-      deletedAt: null,
-      id: { not: skipId },
-      content: { contains: trimmed, mode: "insensitive" },
-    },
-    take: MAX_REFERRERS,
-  });
+  if (!title.trim()) return;
+  const referrers = await noteRepository.listNotesLinkingTo(userId, title, skipId, MAX_REFERRERS);
 
   for (const referrer of referrers) {
     await syncNoteLinks(userId, referrer);
@@ -226,20 +216,7 @@ async function keywordSearch(
   userId: string,
   query: string,
 ): Promise<NoteSummary[]> {
-  const matches = await prisma.note.findMany({
-    where: {
-      userId,
-      deletedAt: null,
-      OR: [
-        { title: { contains: query, mode: "insensitive" } },
-        // Never the text of a locked note: it is ciphertext, and matching it would be matching noise.
-        { locked: false, content: { contains: query, mode: "insensitive" } },
-      ],
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 20,
-    select: { id: true },
-  });
+  const matches = await noteRepository.searchNotesByText(userId, query, 20);
   return noteRepository.findNotesByIds(
     userId,
     matches.map((note) => note.id),

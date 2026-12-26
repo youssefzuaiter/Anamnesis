@@ -1,14 +1,21 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { GraphNode, GraphEdge } from "@/repositories/link-repository";
-import { WIDTH, HEIGHT, computeLayout, type Point } from "@/lib/graph-layout";
+import { boardOf, labelText, namesThatFit, WIDTH, type Point } from "@/lib/graph-layout";
+
+/** Height of a name, in screen pixels, however far the board is zoomed out to fit. */
+const LETTERS = 11;
+/** Up to this many notes every name is written, as there is room; past it, only names that do not cover one another. */
+const ALL_NAMED = 40;
 
 function NodeDot({
   node,
   pos,
   size,
+  letters,
+  named,
   dimmed,
   toSvgPoint,
   onMove,
@@ -17,6 +24,9 @@ function NodeDot({
   node: GraphNode;
   pos: Point;
   size: number;
+  /** Height of the name in board units. */
+  letters: number;
+  named: boolean;
   dimmed: boolean;
   toSvgPoint: (e: React.PointerEvent) => Point;
   onMove: (id: string, point: Point) => void;
@@ -44,24 +54,30 @@ function NodeDot({
         if (!wasDrag) onOpen(node.id);
       }}
     >
+      <title>{node.title}</title>
       <circle r={size} fill="var(--accent)" fillOpacity={0.88} />
-      <text
-        x={size + 5}
-        y={4}
-        fontSize={11}
-        fill="var(--text-muted)"
-        className="select-none"
-      >
-        {node.title}
-      </text>
+      {named && (
+        <text
+          x={size + letters * 0.45}
+          y={letters * 0.36}
+          fontSize={letters}
+          fill="var(--text-muted)"
+          className="select-none"
+        >
+          {labelText(node.title)}
+        </text>
+      )}
     </g>
   );
 }
 
-export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }) {
+export function NoteGraph({ nodes, edges, layout }: { nodes: GraphNode[]; edges: GraphEdge[]; layout: Map<string, Point> }) {
   const router = useRouter();
-  const initialLayout = useMemo(() => computeLayout(nodes, edges), [nodes, edges]);
-  const [positions, setPositions] = useState(initialLayout);
+  const [positions, setPositions] = useState(layout);
+  // Fixed to where the notes started, so that dragging one does not move the board under it.
+  const board = useMemo(() => boardOf(layout), [layout]);
+  // Screen pixels per board unit. Known once drawn; until then, as if the board were as wide as on a desktop.
+  const [scale, setScale] = useState(WIDTH / board.width);
   const [hovered, setHovered] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -84,14 +100,30 @@ export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEd
     return set;
   }, [hovered, edges]);
 
-  function toSvgPoint(e: React.PointerEvent): Point {
+  useEffect(() => {
     const svg = svgRef.current;
-    if (!svg) return { x: 0, y: 0 };
-    const rect = svg.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * WIDTH,
-      y: ((e.clientY - rect.top) / rect.height) * HEIGHT,
+    if (!svg) return;
+    const measure = () => {
+      const now = svg.getScreenCTM()?.a;
+      if (now) setScale(now);
     };
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [board]);
+
+  const letters = LETTERS / scale;
+  const named = useMemo(() => {
+    if (nodes.length <= ALL_NAMED) return new Set(nodes.map((node) => node.id));
+    const links = (node: GraphNode) => degree.get(node.id) ?? 0;
+    return namesThatFit([...nodes].sort((a, b) => links(b) - links(a)), positions, letters, board.x + board.width);
+  }, [nodes, degree, positions, letters, board]);
+
+  function toSvgPoint(e: React.PointerEvent): Point {
+    const toBoard = svgRef.current?.getScreenCTM()?.inverse();
+    if (!toBoard) return { x: 0, y: 0 };
+    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(toBoard);
+    return { x, y };
   }
 
   function handleMove(id: string, point: Point) {
@@ -106,7 +138,7 @@ export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEd
     <div className="flex-1 overflow-hidden rounded-xl border border-border-subtle bg-surface">
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        viewBox={`${board.x} ${board.y} ${board.width} ${board.height}`}
         className="h-full w-full touch-none"
         onPointerLeave={() => setHovered(null)}
       >
@@ -125,6 +157,7 @@ export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEd
                 y2={b.y}
                 stroke="var(--border-strong)"
                 strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
                 opacity={dimmed ? 0.15 : 0.7}
               />
             );
@@ -134,7 +167,7 @@ export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEd
           {nodes.map((node) => {
             const pos = positions.get(node.id);
             if (!pos) return null;
-            const size = 4 + Math.min(degree.get(node.id) ?? 0, 10) * 1.1;
+            const size = (4 + Math.min(degree.get(node.id) ?? 0, 10) * 1.1) / Math.max(scale, 0.5);
             return (
               <g
                 key={node.id}
@@ -144,6 +177,8 @@ export function NoteGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEd
                   node={node}
                   pos={pos}
                   size={size}
+                  letters={letters}
+                  named={named.has(node.id) || (neighbors?.has(node.id) ?? false)}
                   dimmed={neighbors ? !neighbors.has(node.id) : false}
                   toSvgPoint={toSvgPoint}
                   onMove={handleMove}

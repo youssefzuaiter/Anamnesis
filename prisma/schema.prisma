@@ -186,6 +186,9 @@ model Note {
   resurface         NoteResurface?
 
   @@index([userId])
+  // Text search (ROADMAP item 88). Declared here, not only in the migration, so that Prisma does not drop them as it did the vector index.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Note_title_trgm_idx")
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "Note_content_trgm_idx")
 }
 
 model Task {

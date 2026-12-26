@@ -9,15 +9,21 @@ const SPRING_LENGTH = 110;
 const SPRING_STRENGTH = 0.02;
 const CENTER_STRENGTH = 0.008;
 const DAMPING = 0.85;
+/** The furthest a note moves in one step, falling to a small nudge by the last one. Without it, notes that start close push one another tens of
+ *  thousands of pixels away, which happened from about 100 notes. */
+const FIRST_STEP = 60;
+const LAST_STEP = 2;
 
 export type Point = { x: number; y: number };
 
 /**
  * A minimal force-directed layout, run once to a resting position rather than
- * animated every frame — a personal note graph is small enough (tens to a few
- * hundred nodes) that O(n²) repulsion over a couple hundred iterations settles
- * instantly, so there is no need for a physics library or a continuous
- * simulation loop.
+ * animated every frame. O(n²) repulsion over a couple hundred iterations is
+ * 0.14 s for 300 notes, the most that `pickGraph` lets through, so there is no
+ * need for a physics library or a continuous simulation loop.
+ *
+ * Run on the server only, and sent to the browser: with this many steps the two
+ * can end apart, and it need not be paid for twice.
  */
 export function computeLayout(nodes: GraphNode[], edges: GraphEdge[]): Map<string, Point> {
   const cx = WIDTH / 2;
@@ -70,21 +76,64 @@ export function computeLayout(nodes: GraphNode[], edges: GraphEdge[]): Map<strin
       b.vy -= fy;
     }
 
+    const furthest = FIRST_STEP + ((LAST_STEP - FIRST_STEP) * iter) / ITERATIONS;
     for (const node of nodes) {
       const p = state.get(node.id)!;
       p.vx = (p.vx + (cx - p.x) * CENTER_STRENGTH) * DAMPING;
       p.vy = (p.vy + (cy - p.y) * CENTER_STRENGTH) * DAMPING;
+      const speed = Math.hypot(p.vx, p.vy);
+      if (speed > furthest) {
+        p.vx *= furthest / speed;
+        p.vy *= furthest / speed;
+      }
       p.x += p.vx;
       p.y += p.vy;
     }
   }
 
   const positions = new Map<string, Point>();
-  // Rounded to two decimals: 300 iterations of floating-point arithmetic end a few units in the last place apart on the server's Node and the browser's
-  // V8, and a position that differs in its 16th digit is a hydration mismatch (React logs it and keeps the server's value). A hundredth of a pixel
-  // is invisible, and it makes the two sides print the same text.
+  // Two decimals: a hundredth of a pixel is invisible, and shorter to send.
   const round = (n: number) => Math.round(n * 100) / 100;
   for (const [id, p] of state) positions.set(id, { x: round(p.x), y: round(p.y) });
   return positions;
 }
 
+export type Board = { x: number; y: number; width: number; height: number };
+
+const MARGIN = 40;
+
+/** The part of the plane to show so that every note is on it: the usual board, grown to fit. */
+export function boardOf(positions: Map<string, Point>): Board {
+  let [left, top, right, bottom] = [0, 0, WIDTH, HEIGHT];
+  for (const p of positions.values()) {
+    left = Math.min(left, p.x - MARGIN);
+    top = Math.min(top, p.y - MARGIN);
+    right = Math.max(right, p.x + MARGIN);
+    bottom = Math.max(bottom, p.y + MARGIN);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+const LONGEST_LABEL = 32;
+
+export function labelText(title: string): string {
+  return title.length > LONGEST_LABEL ? `${title.slice(0, LONGEST_LABEL - 1).trimEnd()}…` : title;
+}
+
+/**
+ * The notes whose names can be written without covering another name, taken in the order given (most linked first). `size` is the
+ * height of the letters in board units; a letter is taken as 0.6 of that wide. A name that would run off the `right` edge is left out.
+ */
+export function namesThatFit(nodes: GraphNode[], positions: Map<string, Point>, size: number, right = Infinity): Set<string> {
+  const taken: { left: number; right: number; top: number; bottom: number }[] = [];
+  const fit = new Set<string>();
+  for (const node of nodes) {
+    const p = positions.get(node.id);
+    if (!p) continue;
+    const box = { left: p.x - size, right: p.x + size * (1.5 + 0.6 * labelText(node.title).length), top: p.y - size * 0.8, bottom: p.y + size * 0.8 };
+    if (box.right > right || taken.some((t) => box.left < t.right && t.left < box.right && box.top < t.bottom && t.top < box.bottom)) continue;
+    taken.push(box);
+    fit.add(node.id);
+  }
+  return fit;
+}

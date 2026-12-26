@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { embedDocuments, assertValidEmbedding } from "@/lib/ollama";
 import { chunkText } from "@/lib/chunking";
@@ -161,8 +162,8 @@ export type SimilarEntity = {
 };
 
 /**
- * Entities whose chunks sit closest to any chunk of `sourceId`, as a self-join
- * inside pgvector.
+ * Entities whose chunks sit closest to any chunk of `sourceId`, compared inside
+ * pgvector.
  *
  * Deliberately not "re-embed the note and search": the vectors are already
  * stored, so this needs no model call at all — related notes keep working with
@@ -178,28 +179,11 @@ export async function findSimilarEntities(
   targetTypes?: EmbeddableSourceType[],
 ): Promise<SimilarEntity[]> {
   const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), MAX_SEARCH_LIMIT);
-  const typeFilter =
-    targetTypes && targetTypes.length > 0 ? targetTypes : EMBEDDABLE_SOURCE_TYPES.slice();
+  const wanted = new Set(targetTypes && targetTypes.length > 0 ? targetTypes : EMBEDDABLE_SOURCE_TYPES);
 
   try {
-    return await prisma.$queryRaw<SimilarEntity[]>`
-      SELECT
-        other."sourceType",
-        other."sourceId",
-        MAX(1 - (other."embedding" <=> mine."embedding")) AS "similarity"
-      FROM "WorkspaceEmbedding" mine
-      JOIN "WorkspaceEmbedding" other
-        ON other."userId" = mine."userId"
-       AND other."embedding" IS NOT NULL
-       AND other."sourceType" = ANY(${typeFilter}::text[])
-       AND NOT (other."sourceType" = mine."sourceType" AND other."sourceId" = mine."sourceId")
-      WHERE mine."userId" = ${userId}
-        AND mine."sourceType" = ${sourceType}
-        AND mine."sourceId" = ${sourceId}
-        AND mine."embedding" IS NOT NULL
-      GROUP BY other."sourceType", other."sourceId"
-      ORDER BY "similarity" DESC
-      LIMIT ${safeLimit}`;
+    const closest = await closestOfEachType(userId, sourceType, sourceId);
+    return closest.filter((entity) => wanted.has(entity.sourceType)).slice(0, safeLimit);
   } catch (error) {
     throw new AppError(
       "VECTOR_SEARCH_FAILED",
@@ -208,3 +192,37 @@ export async function findSimilarEntities(
     );
   }
 }
+
+/**
+ * The closest MAX_SEARCH_LIMIT of every type, nearest first. A note's page asks twice (related items of any type, and notes to link
+ * to), and each answer compares every stored chunk, a quarter of a second at 10,000 notes; `cache` makes that one comparison per page.
+ * Kept per type, so that many close tasks cannot push out the notes the second question is about.
+ *
+ * `mine` is a materialised result of a function on purpose: read straight from the table, the note's own vectors were unpacked from
+ * storage again for every comparison, a third of the time. The scale does not change a cosine.
+ */
+const closestOfEachType = cache(
+  (userId: string, sourceType: EmbeddableSourceType, sourceId: string): Promise<SimilarEntity[]> => prisma.$queryRaw<SimilarEntity[]>`
+    WITH mine AS MATERIALIZED (
+      SELECT l2_normalize("embedding") AS "embedding"
+      FROM "WorkspaceEmbedding"
+      WHERE "userId" = ${userId} AND "sourceType" = ${sourceType} AND "sourceId" = ${sourceId} AND "embedding" IS NOT NULL
+    )
+    SELECT "sourceType", "sourceId", "similarity" FROM (
+      SELECT *, row_number() OVER (PARTITION BY "sourceType" ORDER BY "similarity" DESC) AS "place" FROM (
+        SELECT
+          other."sourceType",
+          other."sourceId",
+          MAX(1 - (other."embedding" <=> mine."embedding")) AS "similarity"
+        FROM "WorkspaceEmbedding" other
+        CROSS JOIN mine
+        WHERE other."userId" = ${userId}
+          AND other."embedding" IS NOT NULL
+          AND other."sourceType" = ANY(${EMBEDDABLE_SOURCE_TYPES.slice()}::text[])
+          AND NOT (other."sourceType" = ${sourceType} AND other."sourceId" = ${sourceId})
+        GROUP BY other."sourceType", other."sourceId"
+      ) AS scored
+    ) AS placed
+    WHERE "place" <= ${MAX_SEARCH_LIMIT}
+    ORDER BY "similarity" DESC`,
+);

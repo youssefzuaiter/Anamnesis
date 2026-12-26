@@ -207,15 +207,15 @@ project must never silently take the user's notes, tasks and events with it.
 **Backlinks use `[[Note title]]` and resolve by title, within one account.**
 `EntityLink` rows are written only for links that resolve; unresolved ones are
 re-derived from the content at render time and offered as "not yet written".
-Creating or renaming a note re-resolves everyone who mentions its title, so a
+Creating or renaming a note re-resolves everyone who writes a link to its title, so a
 link written before its target existed fills itself in — without that, links
 would stay broken until each referrer was edited by hand. Deleting a note clears
 its links in both directions.
 
 **`/notes/graph` renders a force-directed layout with no physics library.** A
-personal note graph is small — tens to a few hundred nodes — so
-`components/note-graph.tsx` runs a plain O(n²) repulsion + spring simulation
-for a fixed 300 iterations to a resting position, once, rather than animating
+graph of at most 300 notes (`lib/graph-pick.ts` chooses them, see "Ten thousand
+notes") is laid out by `lib/graph-layout.ts`, a plain O(n²) repulsion + spring simulation
+for a fixed 300 iterations to a resting position, once, on the server, rather than animating
 every frame or pulling in d3-force. Dragging a node afterward is direct
 position assignment, not re-simulation — only the dragged node needs to move.
 Mutual links between two notes produce two directional `EntityLink` rows, so a
@@ -442,7 +442,8 @@ test-first; the numbers are from this machine):
 - Prisma's `contains` is an `ILIKE` and does **not** escape `%` or `_`: `snake_case` matched
   `snakeXcase`, and 55 newer look-alikes crowded a real mention out of the 50-candidate budget. The
   first draft of the repository comment claimed it escaped them. The query is now a literal
-  `strpos(lower(content), lower($text))` with every value a bound parameter.
+  `strpos(lower(content), lower($text))` with every value a bound parameter. (Since item 88 it is an
+  `ILIKE` whose `%`, `_` and `\` are escaped by `likeContaining`, which the text index can answer.)
 - Two of my own regular expressions were quadratic. A run of `[` with no `]` made each `[` scan to
   the end of its line: 100,000 characters took **6.2 s** of the single Node process (also `[[` 6.2 s,
   `[a` 3 s). The link patterns now have bounded quantifiers (now 30 to 65 ms), so a link text over
@@ -1670,6 +1671,42 @@ the caret. No migration. The text is saved with the note as usual.
   under Files but a gap in the text. Resizing, and images in locked notes. **Not verified:** a real phone, Safari and Firefox, a real clipboard or Finder drag (tests send the browser events
   with real files). Inserting probably clears undo, like a block. **Not run locally:** `pnpm build`, the whole e2e suite, the evals; CI runs them.
 - **Seen once, cause not found:** `link-titles.spec.ts` ("moving the caret") failed in 1 of about 130 runs, no list after typing `[[`; slow scripts and a slow processor did not bring it back.
+
+### Ten thousand notes
+
+ROADMAP item 88. An account of 10,000 notes (1,900 characters each, 30,000 stored chunks, 2,000 tasks, 2,000 events, 3,300 cards) was made
+with `tests/scale/seed.ts` in a separate database, every main page was timed in a browser and every main query by `tests/scale/measure.ts`,
+and only what measured slow was changed. Neither script runs in CI, and the seed refuses a database whose name does not end in `_scale`.
+All times are this Mac, `next dev`, often with other work running, so read them as sizes, not to the millisecond.
+
+| | before | after |
+|---|---|---|
+| Command palette, any word | 145 to 157 ms | 5 to 15 ms |
+| A note's page: its text arrives | about 0.85 s | 0.2 to 0.3 s (one run of 0.57 s) |
+| A note's page: suggested and related cards | with the text | 0.7 to 1.0 s, streamed after it (one run of 1.5 s) |
+| Mentions of a note | 170 ms | 17 ms |
+| Note graph | froze the browser (over 60 s), and took the next pages with it | 0.3 s |
+| Duplicate notes | 2.3 s | 2.2 s (not improved) |
+
+- **Text search has two trigram indexes** (`20261226120000_note_text_search`: `pg_trgm`, on `title` and `content`; additive). They are declared in
+  `schema.prisma` too, so `prisma migrate diff` is empty and Prisma will not drop them as it did the vector index; a test looks for them.
+- **`searchNotesByText` asks in two steps** (palette and keyword search). For a word that is in nearly every note the index was slower than no index
+  (290 ms), so the newest 500 notes are read first; if they fill the answer, no older note can come before them. `%` and `_` now mean themselves there too.
+  A word of two letters cannot use the index: a rare one still reads every note (about 170 ms).
+- **A bug found by it: a waiting `[[link]]` could stay broken.** Creating "Energy" looked for notes with the plain word and re-resolved 50 of them in no
+  order, so with many such notes the one that wrote `[[Energy]]` was missed. It now looks for the link itself (`linkOpening`, a bound `~*` pattern), up to 500.
+- **The graph was already broken from about 30 notes**, not only slow: notes ran off the board, and from about 100 linked ones the layout flew apart
+  (positions of -37,000). Each step is now limited, the board grows to hold every note, names that would cover another or be cut off are left out past 40
+  notes (hover shows them), and letters keep their size on a phone. The layout runs on the server only: the browser's own copy ended elsewhere, a hydration error.
+  Past 300 notes the most linked are drawn, then the most recently edited, and the page says so.
+- **Related items and suggested links share one comparison** (`cache` in `lib/vector.ts`, the nearest 50 per type), and are in `<Suspense>`
+  (`note-suggestions.tsx`), so the note does not wait for them.
+- **Silent limits.** The assistant looked for a note by title among 5,000 of them; now all. Duplicates compares the newest 2,000 by meaning; the page now says so.
+- **Left as they are.** Duplicates (bounded at 2,000 notes for the comparison; the identical-text check grows with the vault), search by meaning (about 0.1 s,
+  exact, no vector index), the whole-list reads that took under 20 ms (tags, titles), and Today and Tasks, which take 0.6 to 0.7 s with 200 open tasks due: that
+  is the number of tasks drawn, not notes. Not measured: import, export, vault zip, folder sync and a full re-index at this size, and a production build.
+- **Checked.** Tests: `sql-text` 3, `graph-pick` 5, `graph-layout` 4 more, `many-notes` 10 integration and 3 browser. Seventeen deliberate breakages: two were missed at
+  first (one was the first search step ignoring whose notes they are, hidden by the second step) and are now caught. Hostile text of 100,000 characters: under 0.7 s.
 
 ## Layout gotcha
 
