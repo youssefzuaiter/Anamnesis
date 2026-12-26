@@ -7,8 +7,8 @@ export type AroundTab = {
   label: string;
   /** A number shown beside the label, for what the tab holds. */
   count?: number;
-  /** A short phrase for something waiting in the tab ("2 to review"): drawn as a dot, spoken in full. */
-  flag?: string | null;
+  /** Something waiting in the tab, a <TabFlag>. */
+  flag?: ReactNode;
   content: ReactNode;
 };
 
@@ -74,12 +74,7 @@ export function NoteAround({ label, tabs }: { label: string; tabs: AroundTab[] }
                   {tab.count}
                 </span>
               )}
-              {tab.flag && (
-                <>
-                  <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
-                  <span className="sr-only">{tab.flag}</span>
-                </>
-              )}
+              {tab.flag}
             </button>
           );
         })}

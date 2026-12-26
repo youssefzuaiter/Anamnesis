@@ -62,6 +62,8 @@ export type DuplicateOverview = {
   more: number;
   /** Notes whose vectors were compared (the newest 2,000). */
   searchedByMeaning: boolean;
+  /** Older notes that were left out of the comparison by meaning (identical text is still found in all of them). */
+  notCompared: number;
 };
 
 const EXCERPT = 160;
@@ -72,7 +74,7 @@ const excerptOf = (content: string) => {
 
 export async function listDuplicates(userId: string): Promise<DuplicateOverview> {
   assertUser(userId);
-  const [pairsFound, groups, decided] = await Promise.all([
+  const [pairsFound, groups, decided, live] = await Promise.all([
     repo.vectorPairs(userId, DUPLICATE_MIN_SIMILARITY, PAIR_CANDIDATES).catch((error) => {
       // With no vectors (the index never ran, or Ollama was down while notes were saved) the exact-text pairs still work.
       console.error("[WARN] Duplicate search by meaning unavailable:", error);
@@ -80,6 +82,7 @@ export async function listDuplicates(userId: string): Promise<DuplicateOverview>
     }),
     repo.sameTextGroups(userId),
     repo.decidedKeys(userId),
+    noteRepository.countNotes(userId),
   ]);
 
   const candidates = new Map<string, { a: string; b: string; similarity: number | null }>();
@@ -140,7 +143,7 @@ export async function listDuplicates(userId: string): Promise<DuplicateOverview>
     });
   }
   out.sort((x, y) => (x.kind === y.kind ? (y.similarity ?? 1) - (x.similarity ?? 1) : x.kind === "same-text" ? -1 : 1));
-  return { pairs: out.slice(0, MAX_PAIRS_SHOWN), more: Math.max(0, out.length - MAX_PAIRS_SHOWN), searchedByMeaning: pairsFound !== null };
+  return { pairs: out.slice(0, MAX_PAIRS_SHOWN), more: Math.max(0, out.length - MAX_PAIRS_SHOWN), searchedByMeaning: pairsFound !== null, notCompared: Math.max(0, live - repo.MAX_COMPARED_NOTES) };
 }
 
 function assertUser(userId: string): void {

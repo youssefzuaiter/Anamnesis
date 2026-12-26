@@ -1,5 +1,6 @@
 import { ResurfaceButton } from "@/components/resurface-button";
 import { resurfaceStatus } from "@/services/note-resurface-service";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/session";
@@ -26,7 +27,6 @@ import { GenerateCards } from "@/components/generate-cards";
 import { fieldsOf } from "@/lib/note-draft";
 import { NoteView } from "@/components/note-view";
 import { NoteContent } from "@/components/note-content";
-import { RelatedItems } from "@/components/related-items";
 import { SummaryCard } from "@/components/summary-card";
 import { LockButton } from "@/components/lock-card";
 import { LockedNote } from "@/components/locked-note";
@@ -35,13 +35,11 @@ import { listUserPasskeys, lockViaOf, passkeysForNote, readLocked } from "@/serv
 import { TranslateCard } from "@/components/translate-card";
 import { NoteAttachments } from "@/components/note-attachments";
 import { listForNote as listAttachments } from "@/repositories/attachment-repository";
-import { findRelated } from "@/services/search-service";
-import { findMentionsOf, suggestLinks, type LinkSuggestion } from "@/services/link-suggestion-service";
-import { LinkCard, type LinkRow } from "@/components/link-card";
+import { NoteSuggestions, ReviewFlag, SuggestionsLoading } from "@/components/note-suggestions";
+import { TabFlag } from "@/components/tab-flag";
 import { RAIL_CARD } from "@/components/rail-card";
 import { TodoCard } from "@/components/todo-card";
 import { proposeTodoTasks } from "@/services/todo-service";
-import { reasonLine } from "@/lib/link-reason";
 import { normalizeTitle } from "@/lib/wiki-links";
 import { PrintButton } from "@/components/print-button";
 import { NoteAround } from "@/components/note-around";
@@ -61,19 +59,6 @@ const EDITED = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
-});
-
-const suggestionRow = (item: LinkSuggestion): LinkRow => ({
-  id: item.id,
-  title: item.title,
-  reason: reasonLine(item.reasons, item.similarity),
-  snippet: item.snippet,
-});
-const mentionRow = (item: LinkSuggestion): LinkRow => ({
-  id: item.id,
-  title: item.title,
-  reason: null,
-  snippet: item.snippet,
 });
 
 /** The caller's passkeys as the lock screen and the lock settings need them: public facts only, and which ones already open this note. */
@@ -126,12 +111,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       noteProperties(userId, note.id),
       resurfaceStatus(userId, note.id),
     ]);
-  const [targets, embeds, related, suggestions, mentions] = await Promise.all([
+  const [targets, embeds] = await Promise.all([
     resolveLinkTargets(userId, titles),
     resolveEmbeds(userId, note.content),
-    findRelated(userId, "note", note.id, 5),
-    suggestLinks(userId, note.id),
-    findMentionsOf(userId, note.id),
   ]);
 
   // Normalized title -> id, so the renderer can turn [[Title]] into a real link
@@ -147,7 +129,6 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const deleteThisNote = deleteNoteAction.bind(null, note.id);
 
   const linkCount = outgoing.length + backlinks.length;
-  const toReview = suggestions.length + mentions.length;
   const heading = "mb-1.5 text-xs font-semibold text-text-faint";
 
   return (
@@ -295,32 +276,19 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
               id: "links",
               label: "Links",
               count: linkCount,
-              flag: toReview > 0 ? `${toReview} to review` : null,
+              flag: (
+                <Suspense fallback={null}>
+                  <ReviewFlag userId={userId} noteId={note.id} />
+                </Suspense>
+              ),
               content: (
                 <>
                   <section className={RAIL_CARD} aria-label="Links">
                     <NoteLinks outgoing={outgoing} backlinks={backlinks} unresolved={unresolved} />
                   </section>
-                  <LinkCard
-                    key={`suggested-${note.id}`}
-                    heading="Suggested links"
-                    buttonLabel="Add link"
-                    writesInto="this"
-                    noteId={note.id}
-                    rows={suggestions.map(suggestionRow)}
-                  />
-                  <LinkCard
-                    key={`mentions-${note.id}`}
-                    heading="Mentions this note"
-                    help='Adding a link puts this note under "See also" in that note.'
-                    buttonLabel="Add link there"
-                    writesInto="listed"
-                    noteId={note.id}
-                    rows={mentions.map(mentionRow)}
-                  />
-                  <section className={RAIL_CARD}>
-                    <RelatedItems items={related} />
-                  </section>
+                  <Suspense fallback={<SuggestionsLoading />}>
+                    <NoteSuggestions userId={userId} noteId={note.id} />
+                  </Suspense>
                 </>
               ),
             },
@@ -338,7 +306,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
             {
               id: "tools",
               label: "Tools",
-              flag: todoTitles.length > 0 ? `${todoTitles.length} ${todoTitles.length === 1 ? "task" : "tasks"} found` : null,
+              flag: todoTitles.length > 0 ? <TabFlag text={`${todoTitles.length} ${todoTitles.length === 1 ? "task" : "tasks"} found`} /> : null,
               content: (
                 <>
                   <section className={RAIL_CARD} aria-label="Summary">

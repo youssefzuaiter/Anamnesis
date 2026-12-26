@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { searchNotesByText } from "@/repositories/note-repository";
 
 // "course" and "goal" are included for the semantic /search page and
 // RelatedItems (see EmbeddableSourceType in lib/vector.ts) — the literal
@@ -36,16 +37,7 @@ export async function quickSearch(
   const contains = { contains: q, mode: "insensitive" as const };
 
   const [notes, tasks, events, projects] = await Promise.all([
-    prisma.note.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-        OR: [{ title: contains }, { locked: false, content: contains }],
-      },
-      orderBy: { updatedAt: "desc" },
-      take: PER_KIND,
-      select: { id: true, title: true, tags: true },
-    }),
+    searchNotesByText(userId, q, PER_KIND),
     prisma.task.findMany({
       where: {
         userId,

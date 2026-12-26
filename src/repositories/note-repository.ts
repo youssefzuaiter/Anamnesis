@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { DAILY_TAG } from "@/lib/daily";
 import { plainText } from "@/lib/plain-text";
+import { likeContaining, linkOpening } from "@/lib/sql-text";
 import type { NoteModel as Note } from "@/generated/prisma/models";
 
 export type NoteSummary = Pick<
@@ -151,8 +152,8 @@ export async function listNoteTitles(
  *
  * Not Prisma's `contains`: that is an ILIKE and does not escape `%` or `_`, so a
  * title such as "snake_case rules" matched "snakeXcase rules" and look-alikes could
- * fill the `take` budget ahead of a real mention. `strpos` is a literal search, and
- * the text is still a bound parameter, never part of the SQL string.
+ * fill the `take` budget ahead of a real mention. `likeContaining` escapes them, and
+ * an ILIKE is what the text index can answer.
  */
 export async function listNotesContaining(
   userId: string,
@@ -168,7 +169,7 @@ export async function listNotesContaining(
       AND "deletedAt" IS NULL
       AND NOT "locked"
       AND NOT ("id" = ANY(${excludeIds}::text[]))
-      AND strpos(lower("content"), lower(${text})) > 0
+      AND "content" ILIKE ${likeContaining(text)}
     ORDER BY "updatedAt" DESC
     LIMIT ${take}`;
 }
@@ -438,9 +439,54 @@ export function findNotesByTitleKey(userId: string, key: string, take: number) {
     LIMIT ${take}`;
 }
 
-/** The caller's live notes' titles, for finding a note a request names by title. */
+/** The caller's live notes' titles, every one, for finding a note a request names by title. */
 export function listLiveNoteTitles(userId: string) {
-  return prisma.note.findMany({ where: { userId, deletedAt: null }, select: { id: true, title: true, updatedAt: true }, take: 5_000 });
+  return prisma.note.findMany({ where: { userId, deletedAt: null }, select: { id: true, title: true, updatedAt: true } });
+}
+
+/** How many of the newest notes a text search reads before it asks the index. */
+export const NEWEST_FIRST = 500;
+
+/**
+ * The caller's live notes that hold `query` in the title or the text, the most recently edited first. A locked note is found by its
+ * title only: its text is ciphertext.
+ *
+ * In two steps, because each is slow where the other is fast. A common word is in thousands of notes, and the index would fetch all of
+ * them to keep the newest five; but then the newest 500 notes already hold five. A rare word is not in those, and the index finds it at once.
+ * The answer is the same either way: if `take` matches are among the newest notes, no older one can be ahead of them.
+ */
+export async function searchNotesByText(userId: string, query: string, take: number): Promise<{ id: string; title: string; tags: string[] }[]> {
+  const pattern = likeContaining(query);
+  const newest = await prisma.$queryRaw<{ id: string; title: string; tags: string[] }[]>`
+    SELECT "id", "title", "tags" FROM (
+      SELECT "id", "title", "tags", "content", "locked", "updatedAt" FROM "Note"
+      WHERE "userId" = ${userId} AND "deletedAt" IS NULL
+      ORDER BY "updatedAt" DESC, "id"
+      LIMIT ${NEWEST_FIRST}
+    ) AS newest
+    WHERE "title" ILIKE ${pattern} OR (NOT "locked" AND "content" ILIKE ${pattern})
+    ORDER BY "updatedAt" DESC, "id"
+    LIMIT ${take}`;
+  if (newest.length === take) return newest;
+
+  return prisma.$queryRaw<{ id: string; title: string; tags: string[] }[]>`
+    SELECT "id", "title", "tags" FROM "Note"
+    WHERE "userId" = ${userId} AND "deletedAt" IS NULL
+      AND ("title" ILIKE ${pattern} OR (NOT "locked" AND "content" ILIKE ${pattern}))
+    ORDER BY "updatedAt" DESC, "id"
+    LIMIT ${take}`;
+}
+
+/** The caller's live notes that write a link to `title`, the most recently edited first: whose links change when that title comes or goes. */
+export async function listNotesLinkingTo(userId: string, title: string, exceptId: string, take: number): Promise<Note[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Note"
+    WHERE "userId" = ${userId} AND "deletedAt" IS NULL AND "id" <> ${exceptId} AND NOT "locked"
+      AND "content" ~* ${linkOpening(title)}
+    ORDER BY "updatedAt" DESC
+    LIMIT ${take}`;
+  if (rows.length === 0) return [];
+  return prisma.note.findMany({ where: { userId, id: { in: rows.map((row) => row.id) } } });
 }
 
 

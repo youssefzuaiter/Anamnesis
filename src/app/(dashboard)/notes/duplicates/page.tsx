@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/session";
+import { MAX_COMPARED_NOTES } from "@/repositories/duplicate-repository";
 import { listDuplicates } from "@/services/duplicate-service";
 import { DuplicateList, type PairView } from "@/components/duplicate-pair";
 
@@ -46,6 +47,13 @@ export default async function DuplicatesPage() {
       {!overview.searchedByMeaning && (
         <p role="note" className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
           Notes could not be compared by meaning (the search index is not available), so only notes with identical text are shown.
+        </p>
+      )}
+
+      {overview.searchedByMeaning && overview.notCompared > 0 && (
+        <p role="note" className="mt-3 text-sm text-text-muted">
+          Only the {MAX_COMPARED_NOTES.toLocaleString("en-GB")} most recently edited notes are compared by meaning. The{" "}
+          {overview.notCompared.toLocaleString("en-GB")} older ones are checked for identical text only.
         </p>
       )}
 

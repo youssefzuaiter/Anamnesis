@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { normalizeTitle } from "@/lib/wiki-links";
+import type { DatedNode } from "@/lib/graph-pick";
 
 export type LinkedNote = { id: string; title: string };
 
@@ -127,11 +128,11 @@ export type GraphEdge = { source: string; target: string };
 /** Every note as a node, and every resolved note-to-note link as an edge. */
 export async function listGraph(
   userId: string,
-): Promise<{ nodes: GraphNode[]; edges: GraphEdge[] }> {
+): Promise<{ nodes: DatedNode[]; edges: GraphEdge[] }> {
   const [notes, links] = await Promise.all([
     prisma.note.findMany({
       where: { userId, deletedAt: null },
-      select: { id: true, title: true, tags: true },
+      select: { id: true, title: true, tags: true, updatedAt: true },
       orderBy: { title: "asc" },
     }),
     prisma.entityLink.findMany({
