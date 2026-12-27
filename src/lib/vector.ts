@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { embedDocuments, assertValidEmbedding } from "@/lib/ollama";
 import { chunkText } from "@/lib/chunking";
 import { chunkPages } from "@/lib/pdf-pages";
+import { questionTerms, scoreByWords } from "@/lib/keywords";
 import { AppError } from "@/lib/api-response";
 
 export const EMBEDDABLE_SOURCE_TYPES = [
@@ -98,6 +99,20 @@ export async function indexEntity(
   return chunks.length;
 }
 
+/** The filter as two parallel arrays, never SQL built from strings; null when it allows nothing, which needs no query. */
+function scopeArrays(within?: SourceFilter) {
+  const allowedTypes: string[] = [];
+  const allowedIds: string[] = [];
+  for (const [type, sourceIds] of Object.entries(within ?? {})) {
+    for (const sourceId of sourceIds ?? []) {
+      allowedTypes.push(type);
+      allowedIds.push(sourceId);
+    }
+  }
+  if (within && allowedIds.length === 0) return null;
+  return { scoped: within !== undefined, allowedTypes, allowedIds };
+}
+
 export async function searchWorkspaceVectors(
   userId: string,
   queryEmbedding: number[],
@@ -107,18 +122,9 @@ export async function searchWorkspaceVectors(
 ): Promise<VectorSearchResult[]> {
   assertValidEmbedding(queryEmbedding);
 
-  // Two parallel arrays, never SQL built from strings. A filter that allows
-  // nothing is answered without a query.
-  const allowedTypes: string[] = [];
-  const allowedIds: string[] = [];
-  for (const [type, sourceIds] of Object.entries(within ?? {})) {
-    for (const sourceId of sourceIds ?? []) {
-      allowedTypes.push(type);
-      allowedIds.push(sourceId);
-    }
-  }
-  if (within && allowedIds.length === 0) return [];
-  const scoped = within !== undefined;
+  const scope = scopeArrays(within);
+  if (!scope) return [];
+  const { scoped, allowedTypes, allowedIds } = scope;
 
   const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), MAX_SEARCH_LIMIT);
   const vector = toVectorLiteral(queryEmbedding);
@@ -152,6 +158,68 @@ export async function searchWorkspaceVectors(
       "Workspace vector search failed.",
       error,
     );
+  }
+}
+
+/**
+ * The chunks that hold the words of a question, best first (`lib/keywords.ts` decides what is enough). It reads the same rows as the
+ * search by meaning, so what is locked, deleted or another account's is not there to be found. Words are counted within the scope.
+ * `to_tsvector(...)` is written exactly as in the index `WorkspaceEmbedding_words_idx`, or Postgres would not use it; the marks inside
+ * a code become spaces on both sides, because Postgres reads "CMP4102/3" as one word. `NOT MATERIALIZED` keeps the index in reach.
+ */
+export async function searchWorkspaceWords(
+  userId: string,
+  question: string,
+  queryEmbedding: number[],
+  limit = 8,
+  within?: SourceFilter,
+): Promise<VectorSearchResult[]> {
+  assertValidEmbedding(queryEmbedding);
+  const terms = questionTerms(question);
+  const scope = scopeArrays(within);
+  if (terms.length === 0 || !scope) return [];
+  const { scoped, allowedTypes, allowedIds } = scope;
+  const keys = terms.map((term) => term.word.toLowerCase());
+
+  try {
+    const rows = await prisma.$queryRaw<{ id: string; matched: string[]; counts: Record<string, number>; total: number }[]>`
+      WITH mine AS NOT MATERIALIZED (
+        SELECT "id", "contentChunk" FROM "WorkspaceEmbedding"
+        WHERE "userId" = ${userId}
+          AND "embedding" IS NOT NULL
+          AND (
+            ${scoped}::boolean = false
+            OR ("sourceType", "sourceId") IN (
+              SELECT s.t, s.i FROM unnest(${allowedTypes}::text[], ${allowedIds}::text[]) AS s(t, i)
+            )
+          )
+      ), hits AS MATERIALIZED (
+        SELECT mine."id", term.key
+        FROM unnest(${keys}::text[]) AS term(key)
+        JOIN mine ON to_tsvector('simple'::regconfig, translate(mine."contentChunk", '/-_.@:', '      '))
+          @@ phraseto_tsquery('simple'::regconfig, translate(term.key, '/-_.@:', '      '))
+      ), size AS MATERIALIZED (
+        SELECT count(*)::int AS total FROM mine
+      ), counts AS MATERIALIZED (
+        SELECT key, count(*)::int AS found FROM hits GROUP BY key
+      )
+      SELECT hits."id", array_agg(hits.key) AS matched, size.total,
+        (SELECT jsonb_object_agg(key, found) FROM counts) AS counts
+      FROM hits CROSS JOIN size
+      GROUP BY hits."id", size.total
+      HAVING bool_or(hits.key IN (SELECT key FROM counts WHERE found <= greatest(3, size.total / 10)))`;
+    if (rows.length === 0) return [];
+
+    const best = scoreByWords(terms, new Map(Object.entries(rows[0].counts)), rows[0].total, rows)
+      .slice(0, Math.min(Math.max(Math.trunc(limit), 1), MAX_SEARCH_LIMIT))
+      .map((row) => row.id);
+    const found = await prisma.$queryRaw<VectorSearchResult[]>`
+      SELECT "id", "sourceType", "sourceId", "contentChunk", "page",
+        1 - ("embedding" <=> ${toVectorLiteral(queryEmbedding)}::vector) AS "similarity"
+      FROM "WorkspaceEmbedding" WHERE "userId" = ${userId} AND "id" = ANY(${best}::text[])`;
+    return found.sort((a, b) => best.indexOf(a.id) - best.indexOf(b.id));
+  } catch (error) {
+    throw new AppError("VECTOR_SEARCH_FAILED", "Workspace word search failed.", error);
   }
 }
 

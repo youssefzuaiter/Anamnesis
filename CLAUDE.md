@@ -1821,6 +1821,35 @@ named "Edit" now ask for the exact name, because "Edit menu" matched too. Looked
 **Not done:** reordering pages; a sidebar that scrolls while the editor is open (on a short window its top may be out of sight until pages are hidden). **Not checked:** Safari, a
 real phone, a production build.
 
+### Searching by words as well as meaning
+
+ROADMAP item 85. The assistant looked for the six nearest vectors, and an embedding hardly tells E1047 from E1074 or one person from another: "What did Ceren Yildiz say?"
+did not find the note about Ceren. It now also looks for the question's own words. One migration, an index; no new dependency and no new model.
+
+| 56 invented questions over 62 look-alike notes (`tests/ai/retrieval-set.ts`) | meaning only | both |
+|---|---|---|
+| Names, codes, rooms: found / first (tuning half) | 5 / 4 of 12 | 12 / 12 |
+| The same, held-back half | 5 / 1 of 12 | 12 / 12 |
+| Asked in other words: found (tuning, held back) | 8 and 7 of 8 | the same |
+| No answer in the notes: excerpts brought anyway | 25 and 32 | the same |
+
+- **The held-back half was run for its result once, after the rules were fixed.** It has its own kinds of note. The notes are made up and built to look alike, which is where
+  meaning is weak, so expect a smaller gain on ordinary notes. Nobody's real notes were read.
+- **What is enough** (`lib/keywords.ts`, pure). A rare word weighs more, a code or a name three times as much, and a word found nowhere the most: a text must hold half of the
+  question's weight. That is why "the melting point of tungsten" does not bring a text that says "point". A word in over a tenth of the texts points at none of them.
+- **Two lists become one by rank** (`fuse`), so a similarity and a word score are never compared. A chunk found by its words may be under `RELEVANCE_FLOOR`; one found by meaning may not.
+- **It searches the stored chunks**, not the notes, so what is locked, deleted, out of scope or another account's is not there to be found, and each is tested.
+- **The index is on an expression**, which `schema.prisma` cannot declare. `prisma migrate diff` was empty with it in place, so Prisma leaves it alone, unlike the vector index; a test looks for it.
+  The expression in `searchWorkspaceWords` must stay the same as the index's. Marks inside a code become spaces, because Postgres reads "CMP4102/3" as one word.
+- **Time, 30,000 chunks:** 8 to 180 ms for ordinary questions, 0.66 s for twelve words that are each in most notes. `ILIKE` with a trigram index took up to 3.4 s.
+- **The answers changed too** (llama3.2:3b, six questions, once each): three "could not find it" became right answers, and a code that is in no note is still "could not find it".
+
+**Tests.** 11 unit (`keywords`), 9 integration (`word-search`), 6 eval checks (`EVAL_ONLY=retrieval pnpm eval`). Twenty deliberate breakages: three missed at first and now caught, and two that change
+nothing visible (a length cut, and an account check on rows already limited to the account).
+
+**Not done:** the Search page and the notes list still search by meaning only; word endings ("experiments" does not find "experiment", meaning does that); questions with no answer still bring
+excerpts that are only near; a follow-up question ("and the second one?") is searched for as it is written.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

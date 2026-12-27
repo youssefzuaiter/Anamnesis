@@ -46,6 +46,7 @@ import { generateOccurrences, MAX_RECURRENCE_COUNT } from "@/lib/recurrence";
 import { normalizeExtractedText, extractPdfText, MAX_TEXT_LENGTH } from "@/lib/pdf";
 import { buildFullExport } from "@/services/export-service";
 import { groundedness, sampleExcerpts, type Verdict } from "@/lib/quiz";
+import { measureRetrieval } from "./retrieval";
 import { checkAnswer, modelGenerator, modelJudge, startQuiz, type Generator, type Judge } from "@/services/quiz-service";
 
 let passed = 0;
@@ -116,12 +117,26 @@ const RETRIEVAL_CASES: { query: string; expect: string }[] = [
   { query: "What is my thesis about?", expect: "thesis" },
 ];
 
+/**
+ * What the assistant is given to answer from (ROADMAP item 85), on 56 questions. By meaning alone the exact ones scored 5 of 12 in each
+ * half. The thresholds leave room for one miss; the last one is what search by meaning alone brought back for questions with no answer.
+ */
+async function retrievalSection() {
+  section("Finding the right note (names, codes, meaning, nothing)");
+  for (const [half, offTopic] of [["tune", 25], ["held", 32]] as const) {
+    const { exact, meaning, nothing } = await measureRetrieval(half);
+    check(`${half}: a name or a code finds its note`, exact.found >= 11, `${exact.found} of ${exact.n}, first ${exact.first}`);
+    check(`${half}: a question in other words finds its note`, meaning.found >= 7, `${meaning.found} of ${meaning.n}, first ${meaning.first}`);
+    check(`${half}: words add nothing to a question with no answer`, nothing.cited <= offTopic + 2, `${nothing.cited} excerpts, ${offTopic} by meaning alone`);
+  }
+}
+
 async function main() {
   // One section on its own, so a model-backed measurement need not run the whole suite:
   // `EVAL_ONLY=quiz pnpm eval`.
-  if (process.env.EVAL_ONLY === "quiz" || process.env.EVAL_ONLY === "edits" || process.env.EVAL_ONLY === "summary" || process.env.EVAL_ONLY === "pages" || process.env.EVAL_ONLY === "syllabus") {
+  if (process.env.EVAL_ONLY === "quiz" || process.env.EVAL_ONLY === "edits" || process.env.EVAL_ONLY === "summary" || process.env.EVAL_ONLY === "pages" || process.env.EVAL_ONLY === "syllabus" || process.env.EVAL_ONLY === "retrieval") {
     try {
-      await (process.env.EVAL_ONLY === "quiz" ? quizSection() : process.env.EVAL_ONLY === "edits" ? editsSection() : process.env.EVAL_ONLY === "pages" ? pagesSection() : process.env.EVAL_ONLY === "syllabus" ? syllabusSection() : summarySection());
+      await (process.env.EVAL_ONLY === "retrieval" ? retrievalSection() : process.env.EVAL_ONLY === "quiz" ? quizSection() : process.env.EVAL_ONLY === "edits" ? editsSection() : process.env.EVAL_ONLY === "pages" ? pagesSection() : process.env.EVAL_ONLY === "syllabus" ? syllabusSection() : summarySection());
     } finally {
       await prisma.$disconnect();
     }
@@ -3059,8 +3074,8 @@ async function main() {
       grounded.citations[0]?.title === "Thesis scope decision",
     );
     check(
-      "every citation clears the relevance floor",
-      grounded.citations.every((c) => c.similarity >= 0.55),
+      "the top citation clears the relevance floor (one found by its words need not)",
+      grounded.citations[0]?.similarity >= 0.55,
       grounded.citations.map((c) => c.similarity.toFixed(2)).join(", "),
     );
     check(
@@ -3100,6 +3115,8 @@ async function main() {
       intruderContext.citations.every((c) => c.sourceId !== thesisNote.id),
       `${intruderContext.citations.length} citations`,
     );
+
+    await retrievalSection();
 
     // ---- scoped questions: begin
     section("Scoped questions");
