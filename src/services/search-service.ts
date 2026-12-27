@@ -169,10 +169,10 @@ export async function searchEverything(
 
   // Several chunks of one entity can match; keep each entity once, at its best
   // score, in the order pgvector already ranked them.
-  const best = new Map<string, number>();
+  const best = new Map<string, { similarity: number; photo: string | null }>();
   for (const hit of results) {
     const key = `${hit.sourceType}:${hit.sourceId}`;
-    if (!best.has(key)) best.set(key, hit.similarity);
+    if (!best.has(key)) best.set(key, hit);
   }
 
   const ids = emptyIds();
@@ -185,10 +185,10 @@ export async function searchEverything(
 
   return {
     mode: "semantic",
-    hits: [...best.entries()].flatMap(([key, similarity]) => {
+    hits: [...best.entries()].flatMap(([key, { similarity, photo }]) => {
       const hit = resolved.get(key);
       // A hit with no row behind it is a stale embedding, not a result.
-      return hit ? [{ ...hit, similarity }] : [];
+      return hit ? [{ ...hit, detail: photo ? `In the photo ${photo}` : hit.detail, similarity }] : [];
     }),
   };
 }

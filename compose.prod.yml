@@ -52,6 +52,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2:3b}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      # The Mac's own text recogniser, beside the app like Ollama (ops/read-text-setup.sh). Empty: photos are not read.
+      READ_TEXT_URL: ${READ_TEXT_URL:-}
       # The owner's time zone (ops/ntfy-setup.sh copies the host's). "Due today" and the morning
       # reminder follow it; without it the container is on UTC.
       TZ: ${TZ:-UTC}

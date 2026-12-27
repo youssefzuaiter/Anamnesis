@@ -297,6 +297,18 @@ From then on, notes already paired with a file follow each other every minute (a
 
 The folder belongs to one account, and the app only ever reads `.md` files under it: links, hidden folders (`.obsidian`, `.trash`) and files over 512 KB are skipped. Keep Obsidian's own sync (or iCloud) out of the same folder at the same time as a second writer if you can: two sync tools writing one file is how conflicts happen.
 
+## Reading text in photos and scans
+
+Optional (ROADMAP item 87), and only on a Mac: it uses macOS's own text recognition. Run once, in the production checkout, after the release that contains it is installed:
+
+```bash
+ops/read-text-setup.sh
+```
+
+It builds a small program (needs Apple's command line tools, for `swiftc`), keeps `ops/read-text.mjs` running from login on (`com.anamnesis.read-text`), adds `READ_TEXT_URL` to `.env.production` and recreates the app, which is away for some seconds. Nothing is downloaded. The service listens on `127.0.0.1:11535` only; its log is `ops/state/read-text.log`. The first photo after setup can take about a minute.
+
+Run it again after a release that changes `ops/read-text.swift` or `ops/read-text.mjs`, or after the version of Node changes. `ops/read-text-setup.sh --uninstall` removes it; text already read stays. While it is not running, photos are still saved, and "Read it again" in a note's Files reads them later.
+
 ## Optional: LibreTranslate for note translation
 
 Translating a note (ROADMAP item 57) uses the local model unless `TRANSLATE_URL` is set. To use a self-hosted LibreTranslate instead, start the optional service from `docker-compose.yml`

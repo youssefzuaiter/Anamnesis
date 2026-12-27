@@ -33,6 +33,8 @@ export type Citation = {
   excerpt: string;
   /** The page of an imported PDF the excerpt is from, when it is one. Read from the stored chunk, never written by the model. */
   page: number | null;
+  /** The photo in the note the words were read from, when they were. */
+  photo: string | null;
   similarity: number;
 };
 
@@ -390,6 +392,7 @@ async function buildContext(
       excerptOf(hit.contentChunk).slice(0, 60),
     excerpt: excerptOf(hit.contentChunk),
     page: hit.page,
+    photo: hit.photo,
     similarity: hit.similarity,
   }));
 

@@ -19,6 +19,20 @@ export async function getAttachmentRow(
   return prisma.attachment.findFirst({ where: { id: attachmentId, userId } });
 }
 
+/** A photo of the caller's on a live note, or null. */
+export async function getLiveFile(userId: string, attachmentId: string): Promise<Attachment | null> {
+  return prisma.attachment.findFirst({ where: { id: attachmentId, userId, note: { deletedAt: null, locked: false } } });
+}
+
+/** Keeps the outcome of a reading: the words, or null for one that failed. Never over words that are there: they may be a correction. */
+export async function recordReading(userId: string, attachmentId: string, readText: string | null): Promise<void> {
+  await prisma.attachment.updateMany({ where: { id: attachmentId, userId, OR: [{ readText: null }, { readText: "" }] }, data: { readText, readAt: new Date() } });
+}
+
+export async function setReadText(userId: string, attachmentId: string, readText: string): Promise<void> {
+  await prisma.attachment.updateMany({ where: { id: attachmentId, userId }, data: { readText, readAt: new Date() } });
+}
+
 export async function createAttachment(
   userId: string,
   input: {

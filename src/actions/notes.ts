@@ -7,6 +7,7 @@ import { requireUserId } from "@/lib/session";
 import { AppError, type ApiResponse, ok, fail, toApiResponse } from "@/lib/api-response";
 import * as noteService from "@/services/note-service";
 import { extractPdfText } from "@/lib/pdf";
+import { textReader } from "@/lib/text-reader";
 import { noteContent } from "@/lib/note-text";
 import { parseTags } from "@/lib/note-draft";
 
@@ -124,7 +125,7 @@ export async function importPdfAction(
   try {
     const userId = await requireUserId();
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const text = await extractPdfText(bytes);
+    const text = await extractPdfText(bytes, textReader());
     const note = await noteService.createNote(userId, {
       title: (titleOverride || defaultTitle).slice(0, 200),
       content: text,

@@ -37,6 +37,7 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 120_000,
     // The pasted-post spec must not depend on whether a model is running: rules read the post.
-    env: { POST_INTAKE_ENGINE: "code", OBSIDIAN_SYNC_DIR: path.join(process.cwd(), "tests", "e2e", ".auth", "vault") },
+    // Photos are read by a stand-in that only read-photos.spec.ts starts, at this address.
+    env: { POST_INTAKE_ENGINE: "code", READ_TEXT_URL: "http://127.0.0.1:3178", OBSIDIAN_SYNC_DIR: path.join(process.cwd(), "tests", "e2e", ".auth", "vault") },
   },
 });

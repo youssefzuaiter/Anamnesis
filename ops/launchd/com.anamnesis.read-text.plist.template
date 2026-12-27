@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.anamnesis.read-text</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@NODE@</string>
+    <string>@ROOT@/ops/read-text.mjs</string>
+  </array>
+  <!-- Always running, like Ollama: it waits for the app to send a photo, and is started again if it stops. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>@ROOT@/ops/state/read-text.log</string>
+  <key>StandardErrorPath</key>
+  <string>@ROOT@/ops/state/read-text.log</string>
+</dict>
+</plist>

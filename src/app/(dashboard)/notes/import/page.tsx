@@ -5,6 +5,7 @@ import { MarkdownImportForm } from "@/components/markdown-import-form";
 import { VaultImportForm } from "@/components/vault-import-form";
 import { ClipForm } from "@/components/clip-form";
 import { sharedLink } from "@/lib/share";
+import { textReader } from "@/lib/text-reader";
 
 export const metadata = { title: "Import · Anamnesis" };
 
@@ -25,9 +26,10 @@ export default async function ImportPdfPage({ searchParams }: PageProps<"/notes/
         </h1>
         <p className="mt-1 text-sm text-text-muted">
           Extracts the text and saves it as a regular note — searchable,
-          citable by the assistant, and taggable like anything else. Works
-          best on text-based PDFs; a scanned photo of a page has no text to
-          extract.
+          citable by the assistant, and taggable like anything else.{" "}
+          {textReader()
+            ? "The text in a scanned PDF is read too, up to 100 pages; look it over afterwards."
+            : "A scanned PDF has no text to extract."}
         </p>
       </header>
 
