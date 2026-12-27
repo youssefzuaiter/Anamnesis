@@ -30,6 +30,16 @@ test("spaces in the formula and Windows line ends change nothing; a link to itse
   assert.deepEqual(practiceChecks(PRACTICE_TEXT + "[[practice note]]"), [false, false, false]);
 });
 
+test("reading the last line of a practice note stays quick, whatever was typed there", () => {
+  const started = performance.now();
+  assert.equal(onlyPractice(PRACTICE_TEXT + "[[ ".repeat(24) + "]"), false);
+  assert.equal(onlyPractice(PRACTICE_TEXT + "[[ ".repeat(30_000) + "]"), false);
+  assert.equal(onlyPractice(PRACTICE_TEXT + "[[a]] ".repeat(15_000) + "]"), false);
+  assert.ok(performance.now() - started < 500, `took ${Math.round(performance.now() - started)} ms`);
+  assert.equal(onlyPractice(PRACTICE_TEXT + "[[One]]  [[Two]] [[ thr"), true);
+  assert.equal(onlyPractice(PRACTICE_TEXT + "[[One]] and my own words"), false);
+});
+
 test("a practice note that holds only the exercise is not the person's own writing", () => {
   assert.equal(onlyPractice(PRACTICE_TEXT), true);
   assert.equal(onlyPractice(solved), true);

@@ -1791,6 +1791,11 @@ has a strict schema).
 **Not done:** chips on the task list, calendar, cards, courses and projects pages (Today and Notes have them); a tour of other pages. **Not checked:** Safari, a real phone, a
 production build, the quality of the assistant's answers to the sample questions (a unit test checks only that the notes contain the answers).
 
+**CodeQL found a real slow pattern in this feature (`js/redos`, high), after the pull request was opened.** The pattern `onlyPractice` used on the last
+line of the practice note could match a space in two places, so each `[[ ` doubled the work: 24 of them took 386 ms, and a longer line would have held the
+one Node process. My own review had read it and missed it. A space now has one place to match; 30,000 repeats take about 1 ms, a unit test holds it, and the
+old and new patterns agree on every short string tried.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

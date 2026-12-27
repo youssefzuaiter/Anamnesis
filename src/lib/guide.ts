@@ -77,7 +77,8 @@ export function onlyPractice(text: string): boolean {
     const line = raw.trim().replace(/^- \[x\]/i, "- [ ]");
     if (known.has(line)) return true;
     if (line.startsWith("$$\\sqrt{") && line.replace(/\s/g, "").length <= 24) return true;
-    return line.startsWith(last) && /^(?:\s*\[\[[^[\]]*(?:\]\])?)*$/.test(line.slice(last.length));
+    // Spaces are matched in one place only (a link's body, or after its `]]`): in two, each `[[ ` doubled the work.
+    return line.startsWith(last) && /^\s*(?:\[\[[^[\]]*(?:\]\]\s*)?)*$/.test(line.slice(last.length));
   });
 }
 
