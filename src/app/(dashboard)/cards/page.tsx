@@ -69,6 +69,8 @@ export default async function CardsPage({ searchParams }: PageProps<"/cards">) {
 
       <p className="mb-3 text-sm">
         <Link href="/cards/all" className="font-semibold text-accent-ink underline-offset-2 hover:underline">Browse and edit all cards</Link>
+        <span className="text-text-muted"> · </span>
+        <Link href="/settings#card-schedule" className="font-semibold text-accent-ink underline-offset-2 hover:underline">How they are scheduled</Link>
       </p>
 
       <DeckNav decks={decks} active={deck} all={all} weak={{ count: weakCards.length, open: weakOpen }} cram={cram ? { label: cramDeck?.label ?? "course", count: cram.items.length, href: `/cards?course=${deck}&cram=1` } : null} />

@@ -7,6 +7,8 @@ import { type ApiResponse, ok, fail, toApiResponse } from "@/lib/api-response";
 import { MAX_CLOZE_TEXT } from "@/lib/cloze";
 import { MAX_CARD_ANSWER, MAX_CARD_QUESTION } from "@/lib/domain";
 import { REVIEW_GRADES } from "@/lib/spaced-repetition";
+import { CARD_SCHEDULES } from "@/lib/fsrs";
+import { setCardSchedule } from "@/repositories/profile-repository";
 import * as flashcardService from "@/services/flashcard-service";
 
 // The service holds the rules and their messages; these bounds only keep an oversized
@@ -124,6 +126,19 @@ export async function editCardAction(cardId: string, input: unknown): Promise<Ap
     revalidatePath("/cards");
     revalidatePath("/cards/all");
     return ok(result);
+  } catch (error) {
+    return toApiResponse(error);
+  }
+}
+
+/** Chooses how the signed-in account's cards are scheduled. No card changes until it is next graded. */
+export async function setCardScheduleAction(schedule: unknown): Promise<ApiResponse<null>> {
+  const parsed = z.enum(CARD_SCHEDULES).safeParse(schedule);
+  if (!parsed.success) return fail("VALIDATION_ERROR", "Choose one of the two schedules.");
+  try {
+    await setCardSchedule(await requireUserId(), parsed.data);
+    revalidatePath("/settings");
+    return ok(null);
   } catch (error) {
     return toApiResponse(error);
   }

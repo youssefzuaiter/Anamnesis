@@ -112,6 +112,8 @@ export const insert = {
       easeFactor: number;
       intervalDays: number;
       repetitions: number;
+      stability: number | null;
+      difficulty: number | null;
       dueAt: Date;
       lastReviewed: Date | null;
     }[],

@@ -5,12 +5,14 @@ import { AppError } from "@/lib/api-response";
 import { MAX_CARD_ANSWER, MAX_CARD_QUESTION } from "@/lib/domain";
 import { answerFor, validateCloze } from "@/lib/cloze";
 import { scheduleReview, type ReviewGrade } from "@/lib/spaced-repetition";
+import { scheduleFsrs } from "@/lib/fsrs";
 import { rankWeak, windowStart, WEAK_MIN_FAILS } from "@/lib/weak-spots";
 import { rankCram, cramCounts, type CramEntry } from "@/lib/cram";
 import { BROWSE_PAGE_SIZE, planCardEdit, type BrowseParams, type EditInput } from "@/lib/card-browser";
 import * as courseRepository from "@/repositories/course-repository";
 import * as flashcardRepository from "@/repositories/flashcard-repository";
 import * as noteRepository from "@/repositories/note-repository";
+import { getCardSchedule } from "@/repositories/profile-repository";
 import type { FlashcardModel as Flashcard } from "@/generated/prisma/models";
 import { assertNotLocked } from "@/services/note-lock-service";
 
@@ -218,21 +220,19 @@ export async function reviewCard(
   cardId: string,
   grade: ReviewGrade,
 ): Promise<Flashcard> {
-  const card = await flashcardRepository.getCard(userId, cardId);
+  const [card, schedule] = await Promise.all([flashcardRepository.getCard(userId, cardId), getCardSchedule(userId)]);
   if (!card) {
     throw new AppError("RESOURCE_NOT_FOUND", "That card no longer exists.");
   }
 
-  const next = scheduleReview(
-    {
-      easeFactor: card.easeFactor,
-      intervalDays: card.intervalDays,
-      repetitions: card.repetitions,
-    },
-    grade,
-  );
-
   const reviewedAt = new Date();
+  // A grade under SM-2 drops an FSRS memory it did not move, so going back to FSRS starts from where the card is then.
+  const next = {
+    ...(schedule === "fsrs"
+      ? scheduleFsrs(card, grade, reviewedAt)
+      : { ...scheduleReview(card, grade, reviewedAt), stability: null, difficulty: null }),
+    lastReviewed: reviewedAt,
+  };
   await flashcardRepository.applyReview(userId, cardId, next);
   // The log feeds the stats page only; the review itself has happened, so a failed log line is reported and does not undo it.
   try {
@@ -240,7 +240,7 @@ export async function reviewCard(
   } catch (error) {
     console.error("[WARN] A card review could not be logged for the stats page:", error);
   }
-  return { ...card, ...next, lastReviewed: reviewedAt };
+  return { ...card, ...next };
 }
 
 export async function deleteCard(userId: string, cardId: string): Promise<void> {

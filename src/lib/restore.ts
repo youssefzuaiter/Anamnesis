@@ -173,6 +173,9 @@ export const rowSchemas = {
     easeFactor: z.number().min(1.3).max(5).catch(2.5),
     intervalDays: z.number().int().min(0).max(36_500).catch(0),
     repetitions: z.number().int().min(0).max(1000).catch(0),
+    // The FSRS memory (item 86); a file from before it has none. Both or neither: the service drops a half.
+    stability: z.number().min(0.001).max(36_500).nullish().catch(null),
+    difficulty: z.number().min(1).max(10).nullish().catch(null),
     dueAt: date.catch(new Date(0)),
     lastReviewed: optionalDate,
   }),

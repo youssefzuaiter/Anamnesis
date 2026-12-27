@@ -657,6 +657,8 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
       continue;
     }
     cardKeys.add(key);
+    const { stability, difficulty } = row;
+    const memory = stability != null && difficulty != null ? { stability, difficulty } : { stability: null, difficulty: null };
     newCards.push({
       noteId,
       question: row.question,
@@ -665,6 +667,7 @@ export async function runJsonRestore(userId: string, bytes: Uint8Array, options:
       easeFactor: row.easeFactor,
       intervalDays: row.intervalDays,
       repetitions: row.repetitions,
+      ...memory,
       dueAt: row.dueAt,
       lastReviewed: row.lastReviewed,
     });
