@@ -116,6 +116,9 @@ model UserProfile {
   // therefore shows. Has a default, so an older release, which does not know it, keeps working. Read leniently (lib/menu.ts).
   hiddenPages String[] @default([])
 
+  // How flashcards are scheduled (ROADMAP item 86): "fsrs", or SM-2 for anything else, null included, so an older release keeps working.
+  cardSchedule String?
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -332,6 +335,9 @@ model Flashcard {
   easeFactor   Float     @default(2.5)
   intervalDays Int       @default(0)
   repetitions  Int       @default(0)
+  /// The FSRS memory (ROADMAP item 86, lib/fsrs.ts), null until a grade under that schedule. The three above are kept up beside it.
+  stability    Float?
+  difficulty   Float?
   dueAt        DateTime  @default(now())
   lastReviewed DateTime?
   createdAt    DateTime  @default(now())

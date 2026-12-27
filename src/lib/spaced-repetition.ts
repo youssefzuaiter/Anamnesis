@@ -19,7 +19,7 @@ const QUALITY: Record<ReviewGrade, number> = {
 const MIN_EASE = 1.3;
 /** Two years. A card answered "easy" forever would otherwise drift to an
  *  interval no longer expressible as a sensible date. */
-const MAX_INTERVAL_DAYS = 730;
+export const MAX_INTERVAL_DAYS = 730;
 
 export type CardState = {
   easeFactor: number;
@@ -59,6 +59,11 @@ export function scheduleReview(
   }
   intervalDays = Math.min(intervalDays, MAX_INTERVAL_DAYS);
 
+  return { easeFactor, intervalDays, repetitions, dueAt: dueAfter(now, intervalDays) };
+}
+
+/** When a card is due again after this many whole days; 0 is later in the same session. */
+export function dueAfter(now: Date, intervalDays: number): Date {
   const dueAt = new Date(now);
   if (intervalDays === 0) {
     // Ten minutes, not "now": a lapsed card should come back later in the
@@ -70,6 +75,5 @@ export function scheduleReview(
     // effectively lost for the whole of its due date.
     dueAt.setHours(0, 0, 0, 0);
   }
-
-  return { easeFactor, intervalDays, repetitions, dueAt };
+  return dueAt;
 }

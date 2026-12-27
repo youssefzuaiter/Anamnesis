@@ -64,7 +64,7 @@ async function fill(userId: string) {
   await prisma.taskChecklistItem.createMany({ data: [{ userId, taskId: task.id, title: "Read", done: true, position: 0 }, { userId, taskId: task.id, title: "Practise", done: false, position: 1 }] });
   await prisma.event.create({ data: { userId, courseId: course.id, projectId: project.id, title: "Midterm", startTime: new Date("2026-11-20T09:00:00Z"), endTime: new Date("2026-11-20T11:00:00Z"), location: "Hall C" } });
   await prisma.reference.create({ data: { userId, key: "knuth1997", type: "book", title: "The Art of Computer Programming", authors: [{ family: "Knuth", given: "Donald" }], year: 1997, details: { publisher: "Addison-Wesley" }, readStatus: "done", takeaway: "Analysis of algorithms starts here." } });
-  await prisma.flashcard.create({ data: { userId, noteId: note.id, question: "A limit is?", answer: "A value approached.", easeFactor: 2.1, intervalDays: 6, repetitions: 2, dueAt: new Date("2026-12-01T00:00:00Z") } });
+  await prisma.flashcard.create({ data: { userId, noteId: note.id, question: "A limit is?", answer: "A value approached.", easeFactor: 2.1, intervalDays: 6, repetitions: 2, stability: 6.25, difficulty: 7.5, dueAt: new Date("2026-12-01T00:00:00Z") } });
   return { course, assessment, goal, project, note, task };
 }
 
@@ -113,6 +113,7 @@ test("a round trip into another account restores everything, linked to the new a
   assert.equal(card.noteId, note.id);
   assert.equal(card.easeFactor, 2.1);
   assert.equal(card.repetitions, 2);
+  assert.deepEqual([card.stability, card.difficulty], [6.25, 7.5]);
   const steps = await prisma.taskChecklistItem.findMany({ where: { userId: b }, orderBy: { position: "asc" } });
   assert.deepEqual(steps.map((step) => [step.taskId, step.title, step.done]), [[task.id, "Read", true], [task.id, "Practise", false]]);
   const both = await prisma.task.findMany({ where: { userId: b, title: { startsWith: "Revise limits" } } });
@@ -470,4 +471,18 @@ test("canvas boards come back with their note cards, text cards and lines; a car
   assert.equal(board.lines[0].label, "needs");
   const again = await restore(b, file, true);
   assert.equal(again.kinds.canvases.created, 0, "restoring the same file adds no board");
+});
+
+test("a card's memory that is missing, impossible or half there is dropped, and the card is still restored", async () => {
+  const a = await newUser();
+  await fill(a);
+  const memories: [unknown, unknown][] = [[undefined, undefined], [0, 5], [-1, 5], ["6", 5], [6, 11], [6, 0], [6, null], [null, 5], [1e9, 5]];
+  for (const [stability, difficulty] of memories) {
+    const b = await newUser();
+    const file = await exportOf(a);
+    Object.assign(file.flashcards[0], { stability, difficulty });
+    await restore(b, file, true);
+    const card = await prisma.flashcard.findFirstOrThrow({ where: { userId: b } });
+    assert.deepEqual([card.stability, card.difficulty, card.intervalDays], [null, null, 6], `${stability} ${difficulty}`);
+  }
 });

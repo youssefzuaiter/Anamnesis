@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { parseCardSchedule, type CardSchedule } from "@/lib/fsrs";
 import { Prisma } from "@/generated/prisma/client";
 import type { UserProfileModel as UserProfile } from "@/generated/prisma/models";
 import type { GradeScale } from "@/lib/gpa-scale";
@@ -88,6 +89,16 @@ export async function findUserIdByFeedHash(hash: string): Promise<string | null>
   return row?.userId ?? null;
 }
 
+
+/** How the caller's flashcards are scheduled; a read that does not create a profile row. */
+export async function getCardSchedule(userId: string): Promise<CardSchedule> {
+  const row = await prisma.userProfile.findUnique({ where: { userId }, select: { cardSchedule: true } });
+  return parseCardSchedule(row?.cardSchedule);
+}
+
+export async function setCardSchedule(userId: string, cardSchedule: CardSchedule): Promise<void> {
+  await prisma.userProfile.upsert({ where: { userId }, create: { userId, cardSchedule }, update: { cardSchedule } });
+}
 
 /** The caller's areas setting as stored (null when never chosen); a read that does not create a profile row. */
 export async function getAreasSetting(userId: string): Promise<string | null> {

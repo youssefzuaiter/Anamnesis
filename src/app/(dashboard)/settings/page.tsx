@@ -19,6 +19,8 @@ import { GuideCard } from "@/components/guide-card";
 import { getGuideState, getSampleView } from "@/services/guide-service";
 import { AreasCard } from "@/components/areas-card";
 import { parseAreas } from "@/lib/areas";
+import { CardScheduleCard } from "@/components/card-schedule-card";
+import { parseCardSchedule } from "@/lib/fsrs";
 import { SessionsCard } from "@/components/sessions-card";
 import { listSessions } from "@/services/session-service";
 
@@ -52,6 +54,7 @@ export default async function SettingsPage() {
       </header>
 
       <AreasCard initial={parseAreas(profile.areas)} />
+      <div className="mt-4"><CardScheduleCard initial={parseCardSchedule(profile.cardSchedule)} /></div>
       <div className="mt-4"><GuideCard sample={sample} /></div>
       <p className="mt-2 text-[13px] text-text-muted">Need a strong password for anything? <Link href="/password" className="font-semibold text-accent-ink hover:underline">Open the password generator</Link>.</p>
       <p className="mt-1 text-[13px] text-text-muted">A signature for forms? <Link href="/signature" className="font-semibold text-accent-ink hover:underline">Draw and keep one</Link>.</p>

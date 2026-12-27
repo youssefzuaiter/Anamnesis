@@ -159,11 +159,14 @@ export async function applyReview(
     intervalDays: number;
     repetitions: number;
     dueAt: Date;
+    stability: number | null;
+    difficulty: number | null;
+    lastReviewed: Date;
   },
 ): Promise<boolean> {
   const { count } = await prisma.flashcard.updateMany({
     where: { id: cardId, userId },
-    data: { ...state, lastReviewed: new Date() },
+    data: state,
   });
   return count > 0;
 }

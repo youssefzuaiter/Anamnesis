@@ -1850,6 +1850,26 @@ nothing visible (a length cut, and an account check on rows already limited to t
 **Not done:** the Search page and the notes list still search by meaning only; word endings ("experiments" does not find "experiment", meaning does that); questions with no answer still bring
 excerpts that are only near; a follow-up question ("and the second one?") is searched for as it is written.
 
+### Two card schedules
+
+ROADMAP item 86 (*M, migration*, not a demo item). **Settings, Flashcard schedule** chooses SM-2 ("Classic", the default) or **FSRS-6** ("Adaptive"). One additive
+migration: `Flashcard.stability` and `.difficulty`, `UserProfile.cardSchedule`, all nullable.
+
+- **`lib/fsrs.ts` is pure and has no dependency.** The formulas and the 21 default weights are the published ones, read from the FSRS wiki and the reference implementation
+  (py-fsrs) rather than remembered, and the unit tests hold them to that project's own expected values (a memory after six answers to 1e-4, and a 13-answer interval history).
+  `ts-fsrs` (MIT) exists; about 60 lines of arithmetic did not need a package. The aim is 90 % recall, fixed, so a card's wait is its stability in days, from 1 to 730.
+- **A card is carried over when it is next graded, never in bulk.** Switching writes the setting and nothing else, so no due date moves. `fromSm2` takes the interval as the stability and
+  picks the difficulty with which a good answer on the due day multiplies the interval by the card's ease, as SM-2 would have. **The review log is not replayed**: lines from
+  before it have no grade, so many cards would have half a history. The estimate corrects itself with each grade.
+- **The way back.** An FSRS grade also moves the SM-2 ease and repetitions (Cram orders by ease), and `intervalDays` is the wait really given. An SM-2 grade clears the memory, so a later
+  return starts from where the card is then. **Not covered:** after a rollback to an older release, its grades leave an old memory in place, and a later release would go on from it.
+- **Differences from Anki:** no learning steps (a new card waits 1, 2 or 8 days; "again" is ten minutes, as before), no random spread of due dates, no weights fitted to the person.
+  Days are counted on the calendar, because a card is due at the start of a day: last night to this morning is one.
+- **`ChoiceCard`** is what the Areas card was, now shared by both settings.
+- **Checked.** Unit (`fsrs`), integration (`card-schedule`, and a card's memory in a restore: both values or neither, bounds checked), 4 browser tests. Twenty-two mutants: 19 caught; two showed
+  that the hard and easy factors were untested (now tested), one that a guard did nothing (removed). The action replayed with six forged values and with no session: all refused.
+- **Not measured:** whether FSRS suits this person's own cards better. That needs months of their reviews. **Not built:** choosing the recall target, fitting the weights, showing the next wait on the grade buttons.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex
