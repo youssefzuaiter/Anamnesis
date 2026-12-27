@@ -5,6 +5,10 @@ import { spreadSiblings } from "@/lib/cloze";
 import { listDue } from "@/repositories/flashcard-repository";
 import { listCram, listDecks, listWeakSpots } from "@/services/flashcard-service";
 import { CRAM_SESSION, cramReason } from "@/lib/cram";
+import { CardMaker } from "@/components/card-maker";
+import { EmptyState } from "@/components/empty-state";
+import { PRIMARY } from "@/components/button-style";
+import { newestNote } from "@/repositories/guide-repository";
 import { CardReview } from "@/components/card-review";
 import { DeckNav } from "@/components/deck-nav";
 
@@ -46,6 +50,8 @@ export default async function CardsPage({ searchParams }: PageProps<"/cards">) {
   );
   const counts =
     deck === null ? all : (decks.find((d) => (d.id ?? "none") === deck) ?? { total: 0, due: 0 });
+  // A card belongs to a note, so the first one needs a note to go on.
+  const home = all.total === 0 ? await newestNote(userId) : null;
   const { session, held } = spreadSiblings(queueCards);
 
   return (
@@ -74,19 +80,35 @@ export default async function CardsPage({ searchParams }: PageProps<"/cards">) {
         </p>
       )}
 
-      <CardReview
-        weak={weakOpen}
-        cram={cramOpen}
-        key={cramOpen ? `cram-${deck}` : weakOpen ? "weak" : (deck ?? "all")}
-        queue={session.slice(0, cramOpen ? CRAM_SESSION : SESSION_SIZE).map((card) => ({
-          id: card.id,
-          question: card.question,
-          answer: card.answer,
-          noteId: card.noteId,
-          clozeIndex: card.clozeIndex,
-          reason: reasons.get(card.id) ?? null,
-        }))}
-      />
+      {all.total === 0 ? (
+        <EmptyState
+          title="No cards yet"
+          text="A card asks you a question, and comes back just before you would forget the answer. Make them from any note, or write your own."
+        >
+          {home ? (
+            <>
+              <CardMaker noteId={home.id} label="Write a card" />
+              <p className="max-w-full break-words text-[13px] text-text-muted">It is kept with your newest note, “{home.title}”.</p>
+            </>
+          ) : (
+            <Link href="/notes/new" className={PRIMARY}>Write a note first</Link>
+          )}
+        </EmptyState>
+      ) : (
+        <CardReview
+          weak={weakOpen}
+          cram={cramOpen}
+          key={cramOpen ? `cram-${deck}` : weakOpen ? "weak" : (deck ?? "all")}
+          queue={session.slice(0, cramOpen ? CRAM_SESSION : SESSION_SIZE).map((card) => ({
+            id: card.id,
+            question: card.question,
+            answer: card.answer,
+            noteId: card.noteId,
+            clozeIndex: card.clozeIndex,
+            reason: reasons.get(card.id) ?? null,
+          }))}
+        />
+      )}
     </div>
   );
 }

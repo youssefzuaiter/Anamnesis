@@ -12,6 +12,7 @@ import { listCollections } from "@/services/collection-service";
 import type { ScopeChoices } from "@/components/scope-picker";
 import { listCourseOptions } from "@/repositories/course-repository";
 import { listProjectOptions } from "@/repositories/project-repository";
+import { getAskIdeas, getGuideState } from "@/services/guide-service";
 import { getScopeEntity } from "@/repositories/scope-repository";
 
 export const metadata = { title: "Assistant · Anamnesis" };
@@ -31,7 +32,7 @@ export default async function AssistantPage({
   // one, another account's, or a deleted one is just "Everything".
   const requestedScope = parseScopeParam(params.scope);
 
-  const [indexedChunks, conversations, active, courses, projects, collections, scopeEntity] =
+  const [indexedChunks, conversations, active, courses, projects, collections, scopeEntity, ideas] =
     await Promise.all([
       prisma.workspaceEmbedding.count({ where: { userId } }),
       listConversations(userId),
@@ -40,6 +41,7 @@ export default async function AssistantPage({
       listProjectOptions(userId),
       listCollections(userId),
       requestedScope ? getScopeEntity(userId, requestedScope) : Promise.resolve(null),
+      getGuideState(userId).then(({ sample }) => getAskIdeas(userId, sample)),
     ]);
   const scope = scopeEntity ? requestedScope : null;
   const scopeChoices: ScopeChoices = {
@@ -93,6 +95,7 @@ export default async function AssistantPage({
             initialTurns={initialTurns}
             scopeChoices={scopeChoices}
             initialScope={scope}
+            ideas={ideas}
           />
         </div>
       </div>

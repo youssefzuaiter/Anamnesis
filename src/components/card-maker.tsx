@@ -86,7 +86,7 @@ const plural = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
  * editor, in a native dialog, so focus trapping and Escape come from the browser. The
  * server is only ever sent what the person finally submitted, never the selection itself.
  */
-export function CardMaker({ noteId }: { noteId: string }) {
+export function CardMaker({ noteId, label = "New card" }: { noteId: string; label?: string }) {
   const titleId = useId();
   const helpId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -204,7 +204,7 @@ export function CardMaker({ noteId }: { noteId: string }) {
           onClick={() => openEditor("cloze")}
           className={OUTLINE_BUTTON}
         >
-          New card
+          {label}
         </button>
         {/* Always on the page, so a message is announced; it takes room only when it says something. */}
         <p role="status" className={`text-xs text-text-muted ${status ? "ml-3" : ""}`}>

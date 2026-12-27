@@ -20,6 +20,7 @@ import { TableEditor } from "@/components/table-editor";
 import { filterBlocks, insertBlock, slashTrigger, type Block } from "@/lib/editor-blocks";
 import { useLinkSuggest } from "@/components/link-suggest";
 import { useLivePreview } from "@/components/live-preview";
+import { PracticeCard } from "@/components/practice-card";
 import { useNoteImages } from "@/components/note-images";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
 import { NoteConflict } from "@/components/note-conflict";
@@ -43,6 +44,8 @@ type EditorAction<T> = (
 ) => Promise<ApiResponse<T>>;
 
 type NoteEditorProps<T> = {
+  /** The guide's practice note: its three things to try show above the text, and the preview is open. */
+  practice?: boolean;
   action: EditorAction<T>;
   submitLabel: string;
   projects: ProjectOption[];
@@ -113,6 +116,7 @@ export function NoteEditor<T>({
   templatePicker,
   onDelete,
   draft,
+  practice = false,
 }: NoteEditorProps<T>) {
   const [state, formAction, saving] = useActionState(action, null);
 
@@ -348,7 +352,7 @@ export function NoteEditor<T>({
     onInsert: (text, at) => (at === null ? setContent(text) : place(text, at, at)),
   });
 
-  const preview = useLivePreview({ field: contentRef, content, caret, onText: setContent, onCaret: setCaret });
+  const preview = useLivePreview({ field: contentRef, content, caret, onText: setContent, onCaret: setCaret, start: practice ? "both" : undefined });
 
   function openTable(from: number, to: number) {
     setButton(null);
@@ -455,6 +459,7 @@ export function NoteEditor<T>({
 
   return (
     <div {...preview.root} className="flex flex-col gap-3">
+      {practice && <PracticeCard text={content} unsaved={dirty} />}
       {offer && (
         <DraftNotice
           label="Unfinished note"

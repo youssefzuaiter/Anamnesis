@@ -34,6 +34,7 @@ import { listUserPasskeys, lockViaOf, passkeysForNote, readLocked } from "@/serv
 import { TranslateCard } from "@/components/translate-card";
 import { NoteAttachments } from "@/components/note-attachments";
 import { listForNote as listAttachments } from "@/repositories/attachment-repository";
+import { getGuideState } from "@/services/guide-service";
 import { NoteSuggestions, ReviewFlag, SuggestionsLoading } from "@/components/note-suggestions";
 import { TabFlag } from "@/components/tab-flag";
 import { RAIL_CARD } from "@/components/rail-card";
@@ -92,7 +93,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   }
   const todoTitles = await proposeTodoTasks(userId, note.id);
 
-  const [projects, courses, outgoing, backlinks, reading, focusSwitches, cards, attachments, propertyView, resurface] =
+  const [projects, courses, outgoing, backlinks, reading, focusSwitches, cards, attachments, propertyView, resurface, { sample }] =
     await Promise.all([
       listProjectOptions(userId),
       listCourseOptions(userId),
@@ -104,7 +105,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
       listAttachments(userId, note.id),
       noteProperties(userId, note.id),
       resurfaceStatus(userId, note.id),
+      getGuideState(userId),
     ]);
+  const practice = sample?.practiceId === note.id;
   const updateThisNote = updateNoteAction.bind(null, note.id);
   const course = courses.find((option) => option.id === note.courseId);
   const project = projects.find((option) => option.id === note.projectId);
@@ -168,6 +171,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
           <NoteView
             draft={{ owner: userId, noteId: note.id }}
             saved={fieldsOf(note)}
+            practice={practice}
             header={
               <>
                 <h1 className="break-words text-[26px] font-bold leading-tight text-text sm:text-[32px]">
@@ -227,6 +231,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
                   courseId: note.courseId,
                 }}
                 onDelete={deleteThisNote}
+                practice={practice}
               />
             }
           />

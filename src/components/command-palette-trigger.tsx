@@ -9,6 +9,7 @@ export function CommandPaletteTrigger() {
   return (
     <button
       type="button"
+      data-tour="search"
       onClick={() =>
         window.dispatchEvent(
           new KeyboardEvent("keydown", { key: "k", metaKey: true }),

@@ -188,7 +188,7 @@ export function QuickCapture({ autoFocus = false, initialText = "" }: { autoFocu
   }
 
   return (
-    <section>
+    <section data-tour="capture">
       {/* One bordered bar holds the field and its two buttons, and the ring
           sits on the bar, so the whole thing reads as a single control. */}
       <div className="flex items-center gap-2 rounded-2xl border border-control bg-surface py-1.5 pl-4 pr-1.5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">

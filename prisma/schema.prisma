@@ -106,6 +106,12 @@ model UserProfile {
   calendarFeedHash      String?   @unique
   calendarFeedCreatedAt DateTime?
 
+  // The first-run guide (ROADMAP item 83). `guide`: { hidden, done } once the account has chosen how to start, null before.
+  // `sampleData`: which rows are the sample workspace, so that they can be marked and taken away again. Both are read leniently
+  // (lib/guide.ts, services/sample-service.ts) and optional, so an older release, which does not know them, keeps working.
+  guide      Json?
+  sampleData Json?
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

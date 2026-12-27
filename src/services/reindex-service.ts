@@ -23,32 +23,36 @@ export type ReindexReport = {
  * entity invisible to semantic search until it is saved again. Before this
  * there was no way to notice or repair that — and bulk Markdown import makes
  * it easy to create hundreds of such notes in one go.
+ *
+ * With `ids`, only those rows of the caller's.
  */
 export async function reindexEverything(
   userId: string,
+  ids?: string[],
 ): Promise<ReindexReport> {
+  const only = ids ? { id: { in: ids } } : {};
   const [notes, tasks, events, projects, courses, goals] = await Promise.all([
     prisma.note.findMany({
       // A locked note is never embedded: its text is ciphertext.
-      where: { userId, deletedAt: null, locked: false },
+      where: { userId, deletedAt: null, locked: false, ...only },
       select: { id: true, title: true, content: true, tags: true },
     }),
     prisma.task.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, ...only },
       select: {
         id: true, title: true, description: true, status: true,
         priority: true, dueDate: true, estimatedMinutes: true, tags: true,
       },
     }),
     prisma.event.findMany({
-      where: { userId },
+      where: { userId, ...only },
       select: {
         id: true, title: true, description: true, startTime: true,
         endTime: true, location: true,
       },
     }),
     prisma.project.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, ...only },
       select: {
         id: true, title: true, category: true, progress: true,
         // A project's embedded text includes a rundown of its tasks, so they
@@ -60,7 +64,7 @@ export async function reindexEverything(
       },
     }),
     prisma.course.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, ...only },
       select: {
         id: true, code: true, title: true, term: true,
         // A course's embedded text includes a rundown of its assessments, so
@@ -71,7 +75,7 @@ export async function reindexEverything(
       },
     }),
     prisma.goal.findMany({
-      where: { userId, deletedAt: null },
+      where: { userId, deletedAt: null, ...only },
       select: {
         id: true, title: true, description: true, category: true,
         targetDate: true, progress: true,

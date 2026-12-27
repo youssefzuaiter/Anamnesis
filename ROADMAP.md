@@ -215,7 +215,7 @@ Chosen with the owner from a survey of what the app still lacks. All free and se
 - [x] **80. Suggest note titles when typing `[[`** (S). A list of matching titles in the editor, by keyboard and touch, like the `/` menu.
 - [x] **81. Paste or drop an image into a note** (M, security). Goes through the existing attachment checks and writes the Markdown for it.
 - [x] **82. Live preview beside the text** (M, demo). The rendered note next to the editor on a wide screen, a switch on a phone. With it: press a part to go to its text, tick tasks, problems named, ⌘E, a movable divider, full screen and an outline. See CLAUDE.md "The preview beside the text".
-- [ ] **83. First-run guide with sample data** (M, demo). A short tour and a removable sample workspace for a new account.
+- [x] **83. First-run guide with sample data** (M, demo). A short tour and a removable sample workspace for a new account. With it: five first steps, a practice note, a fitting sample for School, Work or both, assistant questions the notes can answer, and empty pages that say how to begin. See CLAUDE.md "The first-run guide and the sample data".
 - [ ] **84. Simpler menu** (S, demo). Hide the pages you do not use; they stay reachable from the command palette.
 - [ ] **85. Better assistant search** (M, model). Exact words plus meaning; today it is vectors only (`src/lib/vector.ts`). Measure on real questions before and after.
 - [ ] **86. FSRS card scheduling** (M, migration). Beside SM-2, switched on by the owner, with existing cards carried over.

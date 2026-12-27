@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DraftButton, DraftNotice } from "@/components/draft-notice";
+import { PracticeCard } from "@/components/practice-card";
+import { practiceDone } from "@/lib/guide";
 import { parseDraft, sameFields, type DraftFields } from "@/lib/note-draft";
 import { draftTime, dropDraft, hasUnkeptText, rawDraft, subscribeDrafts } from "@/lib/note-draft-store";
 import { setNoteEditing } from "@/lib/note-editing";
@@ -16,6 +18,7 @@ export function NoteView({
   editor,
   draft,
   saved,
+  practice = false,
 }: {
   /** The title and its metadata, shown while reading; the editor has its
    *  own title field, so showing both would repeat it. */
@@ -27,8 +30,10 @@ export function NoteView({
   draft: { owner: string; noteId: string };
   /** The note as saved: a draft that says the same is not unsaved text. */
   saved: DraftFields;
+  /** The guide's practice note opens ready to be typed in until its three things are done. */
+  practice?: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(practice && !practiceDone(saved.content));
   const raw = useSyncExternalStore(
     subscribeDrafts,
     () => rawDraft(draft.owner, draft.noteId),
@@ -68,6 +73,7 @@ export function NoteView({
 
   return (
     <div className="flex flex-col gap-6">
+      {practice && <PracticeCard text={saved.content} />}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">{header}</div>
         <button

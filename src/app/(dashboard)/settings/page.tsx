@@ -15,6 +15,8 @@ import { PushRemindersCard } from "@/components/push-reminders-card";
 import { getPushSettings } from "@/services/reminder-push-service";
 import { TwoFactorCard } from "@/components/two-factor-card";
 import { twoFactorStatus } from "@/services/two-factor-service";
+import { GuideCard } from "@/components/guide-card";
+import { getGuideState, getSampleView } from "@/services/guide-service";
 import { AreasCard } from "@/components/areas-card";
 import { parseAreas } from "@/lib/areas";
 import { SessionsCard } from "@/components/sessions-card";
@@ -27,7 +29,7 @@ const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", 
 
 export default async function SettingsPage() {
   const userId = await requireUserId();
-  const [profile, session, feed, pushSettings, twoFactor, devices, sync] = await Promise.all([
+  const [profile, session, feed, pushSettings, twoFactor, devices, sync, sample] = await Promise.all([
     getProfile(userId),
     auth(),
     getFeedLinkStatus(userId),
@@ -35,6 +37,7 @@ export default async function SettingsPage() {
     twoFactorStatus(userId),
     auth().then((current) => listSessions(userId, current?.sessionId ?? null)),
     vaultSyncStatus(userId),
+    getGuideState(userId).then((guide) => getSampleView(userId, guide.sample)),
   ]);
 
   return (
@@ -49,6 +52,7 @@ export default async function SettingsPage() {
       </header>
 
       <AreasCard initial={parseAreas(profile.areas)} />
+      <div className="mt-4"><GuideCard sample={sample} /></div>
       <p className="mt-2 text-[13px] text-text-muted">Need a strong password for anything? <Link href="/password" className="font-semibold text-accent-ink hover:underline">Open the password generator</Link>.</p>
       <p className="mt-1 text-[13px] text-text-muted">A signature for forms? <Link href="/signature" className="font-semibold text-accent-ink hover:underline">Draw and keep one</Link>.</p>
 

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/session";
+import { EmptyState } from "@/components/empty-state";
+import { PRIMARY } from "@/components/button-style";
 import { listCollections } from "@/services/collection-service";
 
 export const metadata = { title: "Collections · Anamnesis" };
@@ -23,9 +25,9 @@ export default async function CollectionsPage() {
         </Link>
       </header>
       {collections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border-strong px-4 py-10 text-center text-sm text-text-muted">
-          No collections yet. A collection keeps a filter, such as every note tagged paper whose Status is Reading, and shows it as a table, a board or a week.
-        </p>
+        <EmptyState title="No collections yet" text="A collection keeps a filter, such as every note tagged paper, and shows it as a table, a board or a week.">
+          <Link href="/collections/new" className={PRIMARY}>Make a collection</Link>
+        </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {collections.map((c) => (
