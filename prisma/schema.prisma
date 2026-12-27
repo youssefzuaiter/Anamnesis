@@ -112,6 +112,10 @@ model UserProfile {
   guide      Json?
   sampleData Json?
 
+  // The pages the person took out of the menu (ROADMAP item 84), by address; empty means every page shows. A page a later release adds
+  // therefore shows. Has a default, so an older release, which does not know it, keeps working. Read leniently (lib/menu.ts).
+  hiddenPages String[] @default([])
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

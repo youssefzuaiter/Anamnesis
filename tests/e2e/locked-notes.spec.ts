@@ -93,7 +93,7 @@ test("the recovery key opens it; an edit is saved encrypted; removing the lock g
   await page.getByLabel("Password or recovery key").fill(key);
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(main(page)).toContainText(SECRET);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Text").fill(`${SECRET}\n\nand the hunter2 password`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();

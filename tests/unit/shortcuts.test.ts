@@ -10,7 +10,7 @@ import {
   parseShortcutsPreference,
   type KeyInput,
 } from "@/lib/shortcuts";
-import { MOBILE_MORE, NAV_GROUPS } from "@/components/nav-items";
+import { ASSISTANT, NAV_GROUPS } from "@/components/nav-items";
 
 test("the go-to keys are the ones in the design", () => {
   assert.deepEqual(
@@ -32,7 +32,7 @@ test("every key is one lower-case character and unique, and never the prefix's o
 });
 
 test("every sidebar destination has a key with the same label, so a new sidebar item needs one", () => {
-  const nav = [...NAV_GROUPS.flatMap((g) => g.items), ...MOBILE_MORE.filter((i) => i.href === "/ai")];
+  const nav = [...NAV_GROUPS.flatMap((g) => g.items), ASSISTANT];
   for (const item of nav) {
     const shortcut = GO_TO_SHORTCUTS.find((s) => s.href === item.href);
     assert.ok(shortcut, `no key for ${item.href}`);

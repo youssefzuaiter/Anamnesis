@@ -6,6 +6,9 @@ import { CommandPalette } from "@/components/command-palette";
 import { getAskIdeas, getGuideState } from "@/services/guide-service";
 import { AppSidebar } from "@/components/app-sidebar";
 import { BrandLockup } from "@/components/brand";
+import { MenuProvider } from "@/components/menu-provider";
+import { MenuGuest } from "@/components/menu-guest";
+import { CommandPaletteButton } from "@/components/command-palette-trigger";
 import { MobileNav } from "@/components/mobile-nav";
 import { TimerProvider } from "@/components/timer-provider";
 import { TimerChip } from "@/components/timer-chip";
@@ -16,6 +19,7 @@ import {
   AssistantToggle,
 } from "@/components/assistant-dock";
 import { countDueBy } from "@/repositories/task-repository";
+import { getHiddenPages } from "@/repositories/menu-repository";
 import { countDue } from "@/repositories/flashcard-repository";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
@@ -27,9 +31,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const now = new Date();
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
-  const [tasks, cards, { areas, ideas }] = await Promise.all([
+  const [tasks, cards, hidden, { areas, ideas }] = await Promise.all([
     countDueBy(userId, endOfToday),
     countDue(userId, now),
+    getHiddenPages(userId),
     getGuideState(userId).then(async ({ areas, sample }) => ({ areas, ideas: await getAskIdeas(userId, sample) })),
   ]);
   const badges = { tasks, cards };
@@ -38,6 +43,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     <AssistantDockProvider>
       <ShortcutsProvider>
         <TimerProvider>
+        <MenuProvider areas={areas} hidden={hidden}>
         <a
           href="#main"
           className="sr-only z-50 rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
@@ -45,7 +51,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <div className="flex min-h-dvh flex-1 print:block print:min-h-0">
-          <AppSidebar displayName={displayName} badges={badges} areas={areas} />
+          <AppSidebar displayName={displayName} badges={badges} />
 
           <div className="flex min-w-0 flex-1 flex-col print:block">
             <header data-chrome className="flex min-h-14 items-center print:hidden justify-between gap-3 px-4 sm:justify-end sm:px-8">
@@ -57,6 +63,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
                 <div className="hidden sm:block">
                   <AssistantToggle variant="bar" />
                 </div>
+                <CommandPaletteButton />
               </div>
             </header>
             {/* min-w-0 lets this flex item shrink below its content width; without it
@@ -66,6 +73,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
               id="main"
               className="min-w-0 flex-1 px-4 pb-32 pt-2 sm:px-8 sm:pb-12 lg:px-10 print:p-0"
             >
+              <MenuGuest />
               {children}
             </main>
           </div>
@@ -73,8 +81,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           <AssistantPanel ideas={ideas} />
         </div>
         <AssistantToggle variant="fab" />
-        <MobileNav badges={badges} areas={areas} />
+        <MobileNav badges={badges} />
         <CommandPalette />
+        </MenuProvider>
         </TimerProvider>
       </ShortcutsProvider>
     </AssistantDockProvider>

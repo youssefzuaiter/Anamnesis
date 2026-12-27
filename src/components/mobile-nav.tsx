@@ -6,27 +6,26 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { mobileMoreFor, type Areas } from "@/lib/areas";
-import {
-  MOBILE_TABS,
-  isActive,
-  type NavBadges,
-} from "@/components/nav-items";
+import { useMenu, useMenuState } from "@/components/menu-provider";
+import { isActive, type NavBadges } from "@/components/nav-items";
+import { menuCount } from "@/lib/menu";
 
 const TAB_CLASS =
   "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors";
 
 /**
- * The phone's navigation: four destinations and More, at the bottom where a
+ * The phone's navigation: up to four destinations and More, at the bottom where a
  * thumb reaches. More opens a native <dialog> as a bottom sheet, so focus
  * trapping, Escape and the backdrop come from the browser rather than from
  * hand-written state.
  */
-export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }) {
-  const MOBILE_MORE = mobileMoreFor(areas);
+export function MobileNav({ badges }: { badges: NavBadges }) {
+  const { areas, hidden, openEditor } = useMenuState();
+  const { tabs, more, guest } = useMenu();
+  const hiddenCount = menuCount(areas, hidden).hidden;
   const pathname = usePathname();
   const sheet = useRef<HTMLDialogElement>(null);
-  const moreActive = MOBILE_MORE.some((item) => isActive(pathname, item.href));
+  const moreActive = more.some((item) => isActive(pathname, item.href));
   const close = () => sheet.current?.close();
 
   return (
@@ -36,7 +35,7 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
         data-chrome
         className="fixed inset-x-0 bottom-0 z-30 flex print:hidden border-t border-border-subtle bg-surface px-1 pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
-        {MOBILE_TABS.map((tab) => {
+        {tabs.map((tab) => {
           const active = isActive(pathname, tab.href);
           const badge = tab.badge ? badges[tab.badge] : 0;
           return (
@@ -63,7 +62,6 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
         <button
           type="button"
           aria-haspopup="dialog"
-          data-tour="search"
           onClick={() => sheet.current?.showModal()}
           className={`${TAB_CLASS} ${moreActive ? "text-accent-ink" : "text-text-faint"}`}
         >
@@ -95,8 +93,9 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
           </button>
         </div>
         <ul className="grid grid-cols-2 gap-1 px-3 pb-3">
-          {MOBILE_MORE.map((item) => {
+          {more.map((item) => {
             const active = isActive(pathname, item.href);
+            const badge = item.badge ? badges[item.badge] : 0;
             return (
               <li key={item.href}>
                 <Link
@@ -105,16 +104,35 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${
                     active ? "bg-accent-soft text-accent-ink" : "text-text-muted hover:bg-surface-subtle"
-                  }`}
+                  } ${item === guest ? "border border-dashed border-accent" : ""}`}
                 >
                   <Icon name={item.icon} />
                   {item.label}
+                  {badge > 0 && (
+                    <span className="ml-auto text-xs tabular-nums">
+                      {badge}
+                      <span className="sr-only"> due</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             );
           })}
         </ul>
         <div className="flex flex-col gap-0.5 border-t border-border-subtle px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              close(); // first, so that focus comes back to the bar and not to a button inside a closed sheet
+              openEditor();
+            }}
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-text-muted hover:bg-surface-subtle"
+          >
+            <Icon name="pen" />
+            Edit menu
+            {hiddenCount > 0 && <span className="ml-auto text-xs tabular-nums text-text-faint">{hiddenCount} hidden</span>}
+          </button>
           <ThemeSwitch className="mb-2 w-full" />
           <a
             href="/api/export"

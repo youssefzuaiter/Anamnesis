@@ -4,7 +4,7 @@
 // changes or deletes anything: a task or event is School when it has a course (or a University project), Work when it sits under a Work or
 // Career project, and belongs to neither otherwise, in which case a filter never hides it.
 
-import { NAV_GROUPS, MOBILE_MORE, type NavGroup, type NavItem } from "@/components/nav-items";
+import { NAV_GROUPS, type NavGroup, type NavItem } from "@/components/nav-items";
 
 export const AREA_SETTINGS = ["school", "work", "both"] as const;
 export type Areas = (typeof AREA_SETTINGS)[number];
@@ -51,8 +51,4 @@ const visible = (item: NavItem, areas: Areas) => areas !== "work" || !STUDY_ONLY
 /** The sidebar: with School off, Courses, Cards, Review and Stats are hidden (the pages still open by address). */
 export function navGroupsFor(areas: Areas): NavGroup[] {
   return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => visible(item, areas)) })).filter((group) => group.items.length > 0);
-}
-
-export function mobileMoreFor(areas: Areas): NavItem[] {
-  return MOBILE_MORE.filter((item) => visible(item, areas));
 }

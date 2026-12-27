@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { resurfaceStateAction, startResurfaceAction, stopResurfaceAction } from "@/actions/note-resurface";
 import { quickSearchAction } from "@/actions/search";
+import { useMenuState } from "@/components/menu-provider";
+import { ASSISTANT, NAV_GROUPS } from "@/components/nav-items";
+import { navGroupsFor } from "@/lib/areas";
 import type { SearchHit } from "@/repositories/search-repository";
 
 type Command = {
@@ -15,16 +18,9 @@ type Command = {
   href: string | null;
 };
 
-const NAVIGATION: Command[] = [
-  { id: "new-note", kind: "action", title: "New note", detail: "Create", href: "/notes/new" },
-  { id: "go-notes", kind: "action", title: "Notes", detail: "Go to", href: "/notes" },
-  { id: "go-tasks", kind: "action", title: "Tasks", detail: "Go to", href: "/tasks" },
-  { id: "go-calendar", kind: "action", title: "Calendar", detail: "Go to", href: "/calendar" },
-  { id: "go-projects", kind: "action", title: "Projects", detail: "Go to", href: "/projects" },
-  { id: "go-goals", kind: "action", title: "Goals", detail: "Go to", href: "/goals" },
-  { id: "go-ai", kind: "action", title: "Assistant", detail: "Go to", href: "/ai" },
-  { id: "go-home", kind: "action", title: "Today", detail: "Go to", href: "/" },
-];
+const NEW_NOTE: Command = { id: "new-note", kind: "action", title: "New note", detail: "Create", href: "/notes/new" };
+/** Every page, whatever the menu shows: this is how a page that is not in it is reached. */
+const PAGES = [...NAV_GROUPS.flatMap((group) => group.items), ASSISTANT];
 
 // "course" and "goal" are part of Command["kind"] only because they share
 // SearchHit's type with the semantic /search page — quickSearch itself never
@@ -48,6 +44,7 @@ const MIN_QUERY = 2;
 
 export function CommandPalette() {
   const router = useRouter();
+  const { areas, hidden } = useMenuState();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -133,11 +130,19 @@ export function CommandPalette() {
     }
   }
 
+  const inMenu = navGroupsFor(areas).flatMap((group) => group.items);
+  const navigation: Command[] = [
+    NEW_NOTE,
+    ...PAGES.map((page): Command => {
+      const listed = page === ASSISTANT || (inMenu.includes(page) && !hidden.includes(page.href));
+      return { id: page.href, kind: "action", title: page.label, detail: listed ? "Go to" : "not in your menu", href: page.href };
+    }),
+  ];
   // Last, because it arrives a moment after the palette opens and must not move what is already under the cursor.
   const actions: Command[] =
     comesBack && comesBack.noteId === noteId
-      ? [...NAVIGATION, { id: "bring-back", kind: "action", title: comesBack.on ? "Stop bringing this back" : "Bring this back later", detail: "This note", href: null }]
-      : NAVIGATION;
+      ? [...navigation, { id: "bring-back", kind: "action", title: comesBack.on ? "Stop bringing this back" : "Bring this back later", detail: "This note", href: null }]
+      : navigation;
   const filteredNavigation = actions.filter((command) =>
     command.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
