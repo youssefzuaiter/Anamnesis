@@ -15,9 +15,12 @@ import { parseNaturalDate } from "@/lib/natural-date";
 import { recordProposed } from "@/services/action-service";
 import {
   searchWorkspaceVectors,
+  searchWorkspaceWords,
   type EmbeddableSourceType,
   type SourceFilter,
+  type VectorSearchResult,
 } from "@/lib/vector";
+import { fuse } from "@/lib/keywords";
 import type { AssistantScope } from "@/lib/assistant-scope";
 import { resolveScope } from "@/services/scope-service";
 import { neutralizeStructure } from "@/lib/prompt-safety";
@@ -343,21 +346,25 @@ export async function retrieveContext(
   return buildContext(userId, question, history, resolved?.within);
 }
 
+/** Close in meaning, or holding the question's own words: a code or a name is found by the second when the first cannot tell it apart. */
+async function findExcerpts(userId: string, question: string, within?: SourceFilter): Promise<VectorSearchResult[]> {
+  const embedding = await embedQuery(question);
+  const [close, worded] = await Promise.all([
+    searchWorkspaceVectors(userId, embedding, MAX_CHUNKS, undefined, within),
+    searchWorkspaceWords(userId, question, embedding, MAX_CHUNKS, within),
+  ]);
+  const related = close.filter((hit) => hit.similarity >= RELEVANCE_FLOOR);
+  const byId = new Map([...related, ...worded].map((hit) => [hit.id, hit]));
+  return fuse([worded.map((hit) => hit.id), related.map((hit) => hit.id)], MAX_CHUNKS).map((id) => byId.get(id)!);
+}
+
 async function buildContext(
   userId: string,
   question: string,
   history: ChatMessage[],
   within?: SourceFilter,
 ): Promise<RetrievedContext> {
-  const hits = (
-    await searchWorkspaceVectors(
-      userId,
-      await embedQuery(question),
-      MAX_CHUNKS,
-      undefined,
-      within,
-    )
-  ).filter((hit) => hit.similarity >= RELEVANCE_FLOOR);
+  const hits = await findExcerpts(userId, question, within);
 
   const byType = new Map<EmbeddableSourceType, string[]>();
   for (const hit of hits) {
