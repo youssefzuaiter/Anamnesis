@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createCanvasAction } from "@/actions/canvas";
 
-export function CanvasNew({ compact = false }: { compact?: boolean }) {
+export function CanvasNew({ compact = false, label = "+ New board" }: { compact?: boolean; label?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -27,7 +27,7 @@ export function CanvasNew({ compact = false }: { compact?: boolean }) {
         }
         className={`inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50 sm:min-h-9 ${compact ? "border border-dashed border-border-strong bg-surface text-text hover:bg-surface-subtle" : "bg-accent text-on-accent hover:bg-accent-hover"}`}
       >
-        + New board
+        {label}
       </button>
       {error && (
         <span role="alert" className="mt-1 text-sm text-danger">

@@ -50,6 +50,7 @@ export function AppSidebar({
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-tour={item.href}
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${
                     active

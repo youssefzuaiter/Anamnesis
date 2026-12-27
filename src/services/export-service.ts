@@ -169,9 +169,9 @@ const readUser = (userId: string) =>
 const readProfile = async (userId: string) => {
   const profile = await prisma.userProfile.findUnique({ where: { userId } });
   if (!profile) return null;
-  // The stored form of the calendar feed secret stays in the database; see OMITTED_COLUMNS.
-  const { calendarFeedHash, ...rest } = profile;
-  void calendarFeedHash;
+  // The stored form of the calendar feed secret stays in the database, and the first-run guide's state with it; see OMITTED_COLUMNS.
+  const { calendarFeedHash, guide, sampleData, ...rest } = profile;
+  void [calendarFeedHash, guide, sampleData];
   return rest;
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Citation } from "@/services/assistant-service";
@@ -19,12 +19,6 @@ type Turn = {
   /** The scope key it was asked under, so a follow-up under another scope does not carry it. */
   scope?: string;
 };
-
-const SUGGESTIONS = [
-  "What have I been writing about lately?",
-  "Summarise my notes on this week's coursework",
-  "What did I decide about my thesis?",
-];
 
 function CitationList({ citations }: { citations: Citation[] }) {
   if (citations.length === 0) return null;
@@ -80,6 +74,7 @@ export function AssistantChat({
   autoFocus = false,
   scopeChoices,
   initialScope = null,
+  ideas,
 }: {
   conversationId?: string | null;
   initialTurns?: Turn[];
@@ -89,7 +84,10 @@ export function AssistantChat({
   /** When given, the page offers "Ask about" and limits a question to the choice. */
   scopeChoices?: ScopeChoices;
   initialScope?: AssistantScope | null;
-} = {}) {
+  /** Questions to start from; empty when there is no note to answer from. */
+  ideas: string[];
+}) {
+  const ideasId = useId();
   const [turns, setTurns] = useState<Turn[]>(initialTurns);
   const [conversationId, setConversationId] = useState<string | null>(
     initialConversationId,
@@ -211,18 +209,26 @@ export function AssistantChat({
               Ask about anything in your workspace. Answers are grounded in your
               own notes and cite where they came from.
             </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => ask(suggestion)}
-                  className="rounded-full border border-border-subtle px-3 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-subtle hover:text-text"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
+            {ideas.length === 0 ? (
+              <p className="max-w-sm rounded-xl bg-surface-subtle p-3.5 text-sm text-text-muted">
+                <strong className="block font-semibold text-text">No notes to answer from yet.</strong>
+                Write a note first, and questions about it show here.
+              </p>
+            ) : (
+              <div role="group" aria-labelledby={ideasId} className="flex w-full max-w-sm flex-col gap-2">
+                <p id={ideasId} className="text-[13px] font-semibold text-text">Try one of these</p>
+                {ideas.map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => ask(idea)}
+                    className="min-h-11 break-words rounded-xl border border-border-strong px-3.5 py-2.5 text-left text-sm font-medium text-text transition-colors hover:bg-surface-subtle"
+                  >
+                    {idea}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <ul className="flex flex-col gap-4">

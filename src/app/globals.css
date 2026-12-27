@@ -161,6 +161,17 @@ input[type="radio"] {
   outline-offset: 2px;
 }
 
+/* What the tour is talking about (components/guide-tour.tsx). */
+@layer base {
+  [data-tour-lit] {
+    border-radius: 0.625rem; /* in the base layer, so a round button stays round */
+  }
+}
+[data-tour-lit] {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

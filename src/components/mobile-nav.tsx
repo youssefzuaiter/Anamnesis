@@ -43,6 +43,7 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
             <Link
               key={tab.href}
               href={tab.href}
+              data-tour={tab.href}
               aria-current={active ? "page" : undefined}
               className={`${TAB_CLASS} ${active ? "text-accent-ink" : "text-text-faint"}`}
             >
@@ -62,6 +63,7 @@ export function MobileNav({ badges, areas }: { badges: NavBadges; areas: Areas }
         <button
           type="button"
           aria-haspopup="dialog"
+          data-tour="search"
           onClick={() => sheet.current?.showModal()}
           className={`${TAB_CLASS} ${moreActive ? "text-accent-ink" : "text-text-faint"}`}
         >

@@ -15,6 +15,22 @@ export function testEmail(): string {
 
 export const STORAGE_STATE = "tests/e2e/.auth/state.json";
 
+/** Puts the first-run guide away for the shared account: the specs are about the rest of Today. `first-run-guide.spec.ts` makes accounts of its own. */
+export async function hideGuide(email: string): Promise<void> {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO "UserProfile" ("id", "userId", "guide")
+       SELECT gen_random_uuid()::text, "id", '{"hidden": true, "done": []}'::jsonb FROM "User" WHERE "email" = $1
+       ON CONFLICT ("userId") DO UPDATE SET "guide" = EXCLUDED."guide"`,
+      [email],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /** Removes every account this suite has ever created, including leftovers
  *  from a run that was interrupted before teardown. */
 export async function deleteTestAccounts(): Promise<number> {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { setTaskStatusAction } from "@/actions/tasks";
 import { Icon } from "@/components/icons";
+import { SampleChip } from "@/components/sample-chip";
 import { PRIORITY_STYLES } from "@/components/priority-style";
 import type { TaskModel as Task } from "@/generated/prisma/models";
 import type { ChecklistCount } from "@/lib/checklist";
@@ -12,6 +13,7 @@ export function TaskRow({
   variant = "card",
   checklist,
   areaLabel,
+  sample = false,
 }: {
   task: Task;
   overdue?: boolean;
@@ -19,6 +21,8 @@ export function TaskRow({
   checklist?: ChecklistCount;
   /** "School" or "Work", shown when the account keeps both areas (ROADMAP item 56). */
   areaLabel?: string;
+  /** Part of the sample workspace. */
+  sample?: boolean;
   /** `row` drops the card chrome, for lists that already sit inside a card. */
   variant?: "card" | "row";
 }) {
@@ -75,6 +79,7 @@ export function TaskRow({
             </span>
           )}
           {areaLabel && <span className="rounded-full border border-border-strong px-2 py-0.5 font-semibold text-text-muted">{areaLabel}</span>}
+          {sample && <SampleChip />}
           <span className={PRIORITY_STYLES[task.priority]}>{task.priority}</span>
           <span className="tabular-nums text-text-faint">{task.estimatedMinutes}m</span>
           {checklist && checklist.total > 0 && (

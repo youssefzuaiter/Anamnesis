@@ -5,6 +5,7 @@ import "dotenv/config";
 import { pageRoutes } from "./routes";
 import {
   deleteTestAccounts,
+  hideGuide,
   testEmail,
   TEST_NAME,
   TEST_PASSWORD,
@@ -38,6 +39,8 @@ export default async function globalSetup() {
 
   // Registration signs in and lands on the dashboard.
   await page.waitForURL("http://localhost:3100/", { timeout: 30_000 });
+
+  await hideGuide(email);
 
   await page.context().storageState({ path: STORAGE_STATE });
   await warmRoutes(page);

@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getSessionUserId } from "@/lib/session";
 import { CommandPalette } from "@/components/command-palette";
-import { getAreasSetting } from "@/repositories/profile-repository";
-import { parseAreas } from "@/lib/areas";
+import { getAskIdeas, getGuideState } from "@/services/guide-service";
 import { AppSidebar } from "@/components/app-sidebar";
 import { BrandLockup } from "@/components/brand";
 import { MobileNav } from "@/components/mobile-nav";
@@ -28,12 +27,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const now = new Date();
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
-  const [tasks, cards, areasSetting] = await Promise.all([
+  const [tasks, cards, { areas, ideas }] = await Promise.all([
     countDueBy(userId, endOfToday),
     countDue(userId, now),
-    getAreasSetting(userId),
+    getGuideState(userId).then(async ({ areas, sample }) => ({ areas, ideas: await getAskIdeas(userId, sample) })),
   ]);
-  const areas = parseAreas(areasSetting);
   const badges = { tasks, cards };
 
   return (
@@ -72,7 +70,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
             </main>
           </div>
 
-          <AssistantPanel />
+          <AssistantPanel ideas={ideas} />
         </div>
         <AssistantToggle variant="fab" />
         <MobileNav badges={badges} areas={areas} />

@@ -19,7 +19,7 @@ type Dock = { open: boolean; available: boolean; setOpen: (open: boolean) => voi
 
 const DockContext = createContext<Dock | null>(null);
 
-function useDock(): Dock {
+export function useDock(): Dock {
   const dock = useContext(DockContext);
   if (!dock) throw new Error("Assistant dock used outside AssistantDockProvider");
   return dock;
@@ -86,6 +86,7 @@ export function AssistantToggle({ variant }: { variant: "bar" | "fab" }) {
     return (
       <button
         id="assistant-toggle-fab"
+        data-tour="assistant"
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Ask Anamnesis"
@@ -101,6 +102,7 @@ export function AssistantToggle({ variant }: { variant: "bar" | "fab" }) {
   return (
     <button
       id="assistant-toggle"
+      data-tour="assistant"
       type="button"
       onClick={() => setOpen(!open)}
       aria-expanded={open}
@@ -123,7 +125,8 @@ export function AssistantToggle({ variant }: { variant: "bar" | "fab" }) {
   );
 }
 
-export function AssistantPanel() {
+/** `ideas` are questions this person's notes can answer. */
+export function AssistantPanel({ ideas }: { ideas: string[] }) {
   const { open, setOpen } = useDock();
   if (!open) return null;
 
@@ -165,7 +168,7 @@ export function AssistantPanel() {
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
-        <AssistantChat variant="panel" autoFocus />
+        <AssistantChat variant="panel" autoFocus ideas={ideas} />
       </div>
     </aside>
   );

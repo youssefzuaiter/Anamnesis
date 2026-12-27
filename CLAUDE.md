@@ -1761,6 +1761,41 @@ short lines is slow in Chromium's own text box, with or without this.
 **Not done:** typing in the preview (it would replace the editor); the text following the preview's scrolling; a press inside a long code block going to the exact line
 (it goes to the block); the demo's small pencil on each part. **Not checked:** Safari, a real phone, a production build.
 
+### The first-run guide and the sample data
+
+ROADMAP item 83 (designed on the Design canvas; the owner had five ideas added to the demo and approved it). A new account's Today asks what the app is for and how to
+start: with sample data, empty, or by importing. After that, Today has a **First steps** list, a five-stop tour, and a strip that says what is sample. One migration adds
+two nullable JSON columns to `UserProfile`: `guide` and `sampleData`.
+
+- **Only an account with nothing at all is welcomed** (`hasNothing`, the trash included), and only until it chooses. An account that never chose sees no steps.
+- **The sample is ordinary rows; `sampleData` lists their ids.** Nothing else in the app knows about samples except the chips. Each id has a hash of its words, which is
+  how an edited row is told from an untouched one. A record that cannot be read counts as none: the rows are then simply the person's.
+- **Removing never takes what a person made.** Only listed ids, only the caller's. A sample course or project that holds something of theirs stays whatever they answer; an
+  edited row stays if asked; their cards on a sample note stay without the note; a note paired with a sync folder goes to the trash, or the next sync would bring it back.
+- **Steps are read from the person's own rows**, not recorded by clicks. `guide.done` keeps a finished step finished after its rows are gone.
+- **Changes to the two columns go through `withGuide`**, which locks the profile row. It creates a missing profile with `createMany` and `skipDuplicates`: `upsert`
+  reads first, and two presses at once on a new account failed on the unique index.
+- **The sample's text stays off the browser.** `lib/sample-data.ts` is for the server; client components may import `lib/guide.ts` only. `sampleOffer` counts the welcome
+  card's list from the set itself.
+- **The practice note** opens in the editor with the preview (`start: "both"`, which does not change the remembered view). Its three ticks come from the text.
+- **The tour** is `/?tour=1`. It marks every `[data-tour="<name>"]` with `data-tour-lit`; the outline is a rule in `globals.css`, because the content policy blocks a
+  `<style>` without its nonce. Moving one of those controls means keeping its `data-tour`.
+- **The assistant's opening questions** come from `getAskIdeas`: the sample's own questions, or the titles of the newest notes, or a line saying there are no notes yet.
+- **A card needs a note**, so "Write a card" on an empty Cards page uses the newest note and says which.
+- **Browser tests:** `global-setup` hides the guide for the shared account. A spec about a new account registers its own (`first-run-guide.spec.ts`).
+
+**Tests.** 14 unit (`guide`, `sample-data`), 23 integration (`guide`), 7 browser. Fourteen deliberate breakages: two were missed at first and are now caught. The add, remove
+and hide actions replayed with no session, and remove and hide with wrong types: refused, nothing written. **Not replayed:** start, keep and open-practice (the same guard; start
+has a strict schema).
+
+**Not done:** chips on the task list, calendar, cards, courses and projects pages (Today and Notes have them); a tour of other pages. **Not checked:** Safari, a real phone, a
+production build, the quality of the assistant's answers to the sample questions (a unit test checks only that the notes contain the answers).
+
+**CodeQL found a real slow pattern in this feature (`js/redos`, high), after the pull request was opened.** The pattern `onlyPractice` used on the last
+line of the practice note could match a space in two places, so each `[[ ` doubled the work: 24 of them took 386 ms, and a longer line would have held the
+one Node process. My own review had read it and missed it. A space now has one place to match; 30,000 repeats take about 1 ms, a unit test holds it, and the
+old and new patterns agree on every short string tried.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

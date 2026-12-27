@@ -16,6 +16,13 @@ import { ShutDownDay } from "@/components/shut-down-day";
 import { TodayNote } from "@/components/today-note";
 import { dailyTitle } from "@/lib/daily";
 import { dateLabel } from "@/lib/note-templates";
+import { FirstSteps } from "@/components/first-steps";
+import { GuideTour } from "@/components/guide-tour";
+import { SampleChip } from "@/components/sample-chip";
+import { SampleStrip } from "@/components/sample-strip";
+import { WelcomeCard } from "@/components/welcome-card";
+import { sampleOffer } from "@/lib/sample-data";
+import { getTodayGuide } from "@/services/guide-service";
 import { Reminders } from "@/components/reminders";
 import { Icon } from "@/components/icons";
 import type { EventModel as Event } from "@/generated/prisma/models";
@@ -62,7 +69,7 @@ function AreaChip({ label }: { label?: string }) {
   return label ? <span className="shrink-0 rounded-full border border-border-strong px-2 py-0.5 text-xs font-semibold text-text-muted">{label}</span> : null;
 }
 
-function Timeline({ slots, now, labels }: { slots: Slot[]; now: Date; labels: Record<string, string> }) {
+function Timeline({ slots, now, labels, sampleIds }: { slots: Slot[]; now: Date; labels: Record<string, string>; sampleIds: Set<string> }) {
   return (
     <ol className="flex flex-col gap-2">
       {slots.map((slot) => {
@@ -97,6 +104,7 @@ function Timeline({ slots, now, labels }: { slots: Slot[]; now: Date; labels: Re
                   )}
                 </div>
                 <AreaChip label={labels[slot.event.id]} />
+                {sampleIds.has(slot.event.id) && <SampleChip />}
                 <span className="shrink-0 text-xs font-semibold text-accent-ink">
                   {live ? "Now" : "Event"}
                 </span>
@@ -115,6 +123,7 @@ function Timeline({ slots, now, labels }: { slots: Slot[]; now: Date; labels: Re
                   {slot.block.title}
                 </p>
                 <AreaChip label={labels[slot.block.id]} />
+                {sampleIds.has(slot.block.id) && <SampleChip />}
                 <span className="shrink-0 text-xs font-semibold text-text-faint">
                   {live ? "Now" : "Planned"}
                 </span>
@@ -171,7 +180,8 @@ function Progress({ label, value }: { label: string; value: number }) {
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const userId = await requireUserId();
   const areas = parseAreas(await getAreasSetting(userId));
-  const filter = parseAreaFilter((await searchParams).area, areas);
+  const { area, tour } = await searchParams;
+  const filter = parseAreaFilter(area, areas);
   const session = await auth();
   const now = new Date();
 
@@ -227,6 +237,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     // An exam ahead is something to show: the header already names it, so the page must not call itself empty.
     examReadiness === null;
 
+  const today = await getTodayGuide(userId, isEmpty, now);
+  const { sampleIds } = today;
+
   const summary = [
     todayEvents.length > 0 ? plural(todayEvents.length, "event") : null,
     taskCount > 0 ? `${plural(taskCount, "task")} due` : null,
@@ -234,7 +247,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <header>
+      {today.welcome && <WelcomeCard name={firstName} offers={{ school: sampleOffer("school", now), work: sampleOffer("work", now), both: sampleOffer("both", now) }} />}
+      <header className={today.welcome ? "hidden" : undefined}>
         <h1 className="text-[28px] font-bold leading-tight text-text">
           {greeting(now.getHours())}, {firstName}
         </h1>
@@ -270,8 +284,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
       <QuickCapture />
       <Reminders />
+      {/* Always mounted: each keeps its own message after what it was about has gone. */}
+      <FirstSteps steps={today.steps} />
+      <SampleStrip sample={today.sample} />
+      {tour === "1" && <GuideTour />}
 
-      {isEmpty ? (
+      {isEmpty ? (today.welcome || today.steps ? null : (
         <div className={`${CARD} px-6 py-12 text-center`}>
           <p className="text-sm text-text-muted">
             Your workspace is empty. Start by writing a{" "}
@@ -285,7 +303,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             .
           </p>
         </div>
-      ) : (
+      )) : (
         <>
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <section aria-labelledby="plan-title" className={CARD}>
@@ -312,7 +330,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 <ShutDownDay />
 
                 {slots.length > 0 ? (
-                  <Timeline slots={slots} now={now} labels={areaLabels} />
+                  <Timeline slots={slots} now={now} labels={areaLabels} sampleIds={sampleIds} />
                 ) : (
                   <p className="text-sm text-text-muted">Nothing scheduled today.</p>
                 )}
@@ -336,10 +354,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   ) : (
                     <ul className="divide-y divide-border-subtle">
                       {dueOverdue.map((task) => (
-                        <TaskRow key={task.id} task={task} overdue variant="row" areaLabel={areaLabels[task.id]} />
+                        <TaskRow key={task.id} task={task} overdue variant="row" areaLabel={areaLabels[task.id]} sample={sampleIds.has(task.id)} />
                       ))}
                       {dueToday.map((task) => (
-                        <TaskRow key={task.id} task={task} variant="row" areaLabel={areaLabels[task.id]} />
+                        <TaskRow key={task.id} task={task} variant="row" areaLabel={areaLabels[task.id]} sample={sampleIds.has(task.id)} />
                       ))}
                     </ul>
                   )}
@@ -494,6 +512,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                             <p className="truncate text-[13px] text-text-faint">{note.excerpt}</p>
                           )}
                         </div>
+                        {sampleIds.has(note.id) && <SampleChip />}
                       </Link>
                     </li>
                   ))}

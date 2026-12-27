@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
+import { SampleChip } from "@/components/sample-chip";
 import { NoteBulkBar } from "@/components/note-bulk-bar";
 import type { ProjectOption } from "@/lib/domain";
 import type { CourseOption } from "@/components/course-select";
@@ -16,6 +17,8 @@ export type NoteCard = {
   tags: string[];
   isFavorite: boolean;
   updated: string;
+  /** Part of the sample workspace. */
+  sample: boolean;
 };
 
 export function NoteGrid({
@@ -86,6 +89,7 @@ export function NoteGrid({
                     )}
                     {note.title}
                   </h2>
+                  {note.sample && <SampleChip />}
                 </div>
                 <p className="text-xs text-text-faint">{note.updated}</p>
                 {note.locked ? (

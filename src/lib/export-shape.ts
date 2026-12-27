@@ -76,6 +76,9 @@ export const OMITTED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
   UserProfile: {
     calendarFeedHash:
       "The stored form of the secret in the account's own calendar feed address; a file that holds it would let anyone who reads the file look the feed up. When the link was made is exported, as `calendarFeedCreatedAt`.",
+    guide: "Which first steps were done and whether their list is hidden: the state of one screen on this server.",
+    sampleData:
+      "Which rows are the sample workspace, by id; ids are new after a restore. The rows themselves are exported like any others, and after a restore they are simply the person's own.",
   },
 };
 

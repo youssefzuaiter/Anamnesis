@@ -5,6 +5,7 @@ import { listNotes, listTags } from "@/repositories/note-repository";
 import { NoteGrid } from "@/components/note-grid";
 import { countNotes } from "@/repositories/note-repository";
 import { listCourseOptions } from "@/repositories/course-repository";
+import { getGuideState } from "@/services/guide-service";
 import { listProjectOptions } from "@/repositories/project-repository";
 
 // Enough to fill a screen without loading a whole imported vault at once.
@@ -31,7 +32,7 @@ export default async function NotesPage({
   const favoritesOnly = params.favorites === "1";
   const page = Math.max(1, Number(params.page) || 1);
 
-  const [result, tags, total, courses, projects] = await Promise.all([
+  const [result, tags, total, courses, projects, { sampleIds }] = await Promise.all([
     query
       ? searchNotes(userId, query)
       : listNotes(userId, {
@@ -44,6 +45,7 @@ export default async function NotesPage({
     countNotes(userId, { favoritesOnly, tag: tag || undefined }),
     listCourseOptions(userId),
     listProjectOptions(userId),
+    getGuideState(userId),
   ]);
 
   const { notes, mode } = result;
@@ -172,6 +174,7 @@ export default async function NotesPage({
               tags: note.tags,
               isFavorite: note.isFavorite,
               updated: formatDate(note.updatedAt),
+              sample: sampleIds.has(note.id),
             }))}
           />
 

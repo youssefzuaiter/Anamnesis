@@ -88,6 +88,8 @@ type Options = {
   caret: number;
   onText: (text: string) => void;
   onCaret: (at: number) => void;
+  /** Opens with this view instead of the one last chosen, and changes nothing about that choice. */
+  start?: EditorView;
 };
 
 /**
@@ -95,7 +97,7 @@ type Options = {
  * renderer, and each part says which lines it came from: that is what tints the part being written, moves the two
  * sides together, and takes a press in the preview to its place in the text.
  */
-export function useLivePreview({ field, content, caret, onText, onCaret }: Options) {
+export function useLivePreview({ field, content, caret, onText, onCaret, start }: Options) {
   const root = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const panes = useRef<HTMLDivElement>(null);
@@ -106,7 +108,7 @@ export function useLivePreview({ field, content, caret, onText, onCaret }: Optio
   const rawPrefs = useSyncExternalStore(subscribePrefs, readPrefs, () => null);
   const prefs = useMemo(() => parsePrefs(rawPrefs), [rawPrefs]);
   const [wide, setWide] = useState(false);
-  const [chosen, setChosen] = useState<EditorView | null>(null);
+  const [chosen, setChosen] = useState<EditorView | null>(start ?? null);
   const [wantsFull, setWantsFull] = useState(false);
   const [dragged, setDragged] = useState<number | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
