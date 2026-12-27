@@ -4,6 +4,8 @@ import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import type { ApiResponse } from "@/lib/api-response";
+import type { ReadState } from "@/lib/read-text";
+import { PhotoText } from "@/components/photo-text";
 import {
   uploadAttachmentAction,
   deleteAttachmentAction,
@@ -15,6 +17,8 @@ export type AttachmentRow = {
   mimeType: string;
   size: string;
   isImage: boolean;
+  /** What is known of the words in a photo; null for other files, and while reading is not set up. */
+  words: { state: ReadState; text: string } | null;
   /** The note's saved text shows it. */
   inText: boolean;
 };
@@ -57,7 +61,7 @@ export function NoteAttachments({
           {attachments.map((attachment) => (
             <li
               key={attachment.id}
-              className="flex items-center gap-3 rounded-lg border border-border-subtle px-3 py-2"
+              className="flex flex-wrap items-center gap-x-3 rounded-lg border border-border-subtle px-3 py-2"
             >
               {attachment.isImage && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -90,6 +94,9 @@ export function NoteAttachments({
               >
                 Remove
               </button>
+              {attachment.words && (
+                <PhotoText key={attachment.words.text} id={attachment.id} filename={attachment.filename} state={attachment.words.state} text={attachment.words.text} />
+              )}
             </li>
           ))}
         </ul>

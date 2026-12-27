@@ -17,6 +17,7 @@ import { MAX_NOTE_LENGTH } from "@/lib/see-also";
 import { normalizeTitle } from "@/lib/wiki-links";
 import * as repo from "@/repositories/duplicate-repository";
 import * as noteRepository from "@/repositories/note-repository";
+import { indexNotePhotos } from "@/services/attachment-service";
 import * as noteService from "@/services/note-service";
 import { assertNotLocked } from "@/services/note-lock-service";
 
@@ -258,6 +259,7 @@ export async function mergeNotes(userId: string, input: unknown): Promise<MergeR
   // 4. The other goes to the trash (it can be restored), then every note that linked to it is read again: with one title for both,
   //    the links now resolve to the kept note.
   await noteService.deleteNote(userId, drop.id);
+  await indexNotePhotos(userId, keep.id); // the photos came along; what was findable under the other note is gone with it
   if (sameTitle) {
     for (const referrer of referrers) {
       const current = await noteRepository.getNote(userId, referrer.id);

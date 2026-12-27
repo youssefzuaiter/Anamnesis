@@ -237,8 +237,8 @@ paths — confirmed by checking `WorkspaceEmbedding` after an import rather
 than assumed. `lib/pdf.ts` splits the pure text validation/truncation
 (`normalizeExtractedText`) from the actual parsing (`extractPdfText`) so the
 empty-text rejection and the truncation marker are unit-testable without a
-real PDF fixture — a scanned, image-only PDF extracts to nothing and is
-refused rather than silently saved as an empty note. `next.config.ts` raises `experimental.serverActions.bodySizeLimit` to 15mb
+real PDF fixture. (A scanned PDF was meant to be refused, and was not until item 87:
+see "Text in photos and scans".) `next.config.ts` raises `experimental.serverActions.bodySizeLimit` to 15mb
 (the default is far too small for a PDF upload) and marks `pdf-parse` as a
 `serverExternalPackage` so it reads its own runtime assets instead of being
 bundled — both added before the first real upload was driven through the
@@ -1869,6 +1869,33 @@ migration: `Flashcard.stability` and `.difficulty`, `UserProfile.cardSchedule`, 
 - **Checked.** Unit (`fsrs`), integration (`card-schedule`, and a card's memory in a restore: both values or neither, bounds checked), 4 browser tests. Twenty-two mutants: 19 caught; two showed
   that the hard and easy factors were untested (now tested), one that a guard did nothing (removed). The action replayed with six forged values and with no session: all refused.
 - **Not measured:** whether FSRS suits this person's own cards better. That needs months of their reviews. **Not built:** choosing the recall target, fitting the weights, showing the next wait on the grade buttons.
+
+### Text in photos and scans
+
+ROADMAP item 87 (*M, model*, not a demo item). A photo added to a note is read in the background; its words are kept with it (Files tab, where they can be corrected), and
+search and the assistant find them under the note and name the photo. A scanned PDF is read at import. One additive migration: `Attachment.readText`, `Attachment.readAt`,
+`WorkspaceEmbedding.attachmentId`.
+
+- **The engine is macOS's own (Vision), the owner's choice.** Free, nothing to download, nothing leaves the Mac. Production runs in a Linux container, which cannot call it, so a small
+  service runs beside it like Ollama: `ops/read-text.mjs` (HTTP on `127.0.0.1:11535`) runs `ops/read-text.swift` once per file. `lib/text-reader.ts` is the only code that knows; Tesseract on a server that is
+  not a Mac would be another `Reader`. **Tesseract was not measured** (it needs a download).
+- **Off until set up.** `READ_TEXT_URL` unset or empty: photos are kept as before and nothing is said. `ops/read-text-setup.sh` builds, installs the login agent, writes the setting and
+  recreates the app; `ops/update.sh --force` would not, since it stops early when the newest release is already installed (read, not changed).
+- **The service is not open to web pages.** Any page in a browser on this Mac can send a request to localhost, so `/read` wants a header a page cannot add without a CORS permission it never gives, and
+  refuses any `Origin`. One file at a time, 16 MB, 150 s, 20 waiting. It writes nothing to disk.
+- **A photo is its own part of the note's index.** Its chunks have `sourceType` note, the note's id and `attachmentId`; `indexEntity` and `deleteEntityEmbeddings` touch either the note's own text or one photo.
+  So saving a note does not re-embed its photos, and the foreign key drops the chunks with the file. Trash and lock drop everything; a restore, a merge and a rebuild of the index put the photos back.
+- **A correction always wins.** A reading is written only over no words, in the `where` of the write, so one that ends after a correction loses. A failed reading sets `readAt` alone. "Reading" is not stored: it is a
+  photo under two minutes old with neither, so a restart in the middle cannot leave one reading for ever.
+- **The photo's name is shown, never sent to the model**; its words go through `neutralizeStructure` like any chunk.
+- **A bug this fixed: a scanned PDF was not refused.** This file said it was. `pdf-parse` writes a `-- 1 of 2 --` line for each page, so the "empty" text was not empty and an empty note was saved. Page
+  lines alone now count as no words: with the reader the pages are read (first 100), without it the import is refused.
+- **Measured on made-up samples, one run each:** character errors 0.0 % on typed text, tilted noisy photos, EXIF-turned photos and mixed English and Turkish; 0.6 % on a photo lying on its side; a handwriting *font* 0.6 % English, 5.0 % Turkish. **Real handwriting is not measured.**
+  0.1 to 0.3 s a photo, but 45 to 50 s the first time a new build runs, hence the warm-up and the long limits. With the real embedder, 4 of 4 questions (two Turkish) cited the right photo.
+- **Checked.** Unit (`read-text`, `read-text-server`, `pdf`), 9 integration (`read-photos`), 5 browser tests with a stand-in reader. Thirty-six mutants: all caught in the end; five needed tests that were missing
+  (a PDF with words going to the reader, files read side by side, an answer from a failed run, a followed redirect, a photo on a locked note). Both actions replayed with forged values, another account's photo and no session: refused, nothing read.
+  The setup script ran in a temporary home with `launchctl` and `docker` replaced by stand-ins, and a container reached the service through `host.docker.internal`. **Not run:** the script for real, the login agent, and the app in its container talking to it.
+- **Not built:** reading photos already there or brought by a vault import on their own (press "Read the text"); words on the Search page's literal matches and the command palette; attached PDFs; showing where in the photo the words are.
 
 ## Layout gotcha
 

@@ -219,7 +219,7 @@ Chosen with the owner from a survey of what the app still lacks. All free and se
 - [x] **84. Simpler menu** (S, demo). Hide the pages you do not use; they stay reachable from the command palette. With it: quick buttons, every page in the palette, and a button for the palette on a phone. See CLAUDE.md "The simpler menu".
 - [x] **85. Better assistant search** (M, model). Exact words plus meaning; today it is vectors only (`src/lib/vector.ts`). Measure on real questions before and after. Names and codes: 5 of 12 found before, 12 of 12 after, on questions held back for the test. See CLAUDE.md "Searching by words as well as meaning".
 - [x] **86. FSRS card scheduling** (M, migration). Beside SM-2, switched on by the owner, with existing cards carried over. See CLAUDE.md "Two card schedules".
-- [ ] **87. OCR for photos and scans** (M, model). Local only, so the text can be searched and cited.
+- [x] **87. OCR for photos and scans** (M, model). Local only, so the text can be searched and cited. See CLAUDE.md "Text in photos and scans".
 - [x] **88. Test with 10,000 notes, then fix what is slow** (M, migration). Many lists read every row and text search had no index. Measured first; text search, the note page and the graph were fixed. See CLAUDE.md "Ten thousand notes".
 - [x] **89. Make the tests reliable** (M). 4 of the last 20 `main` runs failed; the two traced were mistakes in the tests.
 - [ ] **90. Automatic accessibility checks** (S). axe over the main pages, in both themes, in CI.

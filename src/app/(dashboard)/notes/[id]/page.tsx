@@ -33,6 +33,8 @@ import { unlockedKey } from "@/services/unlock-session";
 import { listUserPasskeys, lockViaOf, passkeysForNote, readLocked } from "@/services/note-lock-service";
 import { TranslateCard } from "@/components/translate-card";
 import { NoteAttachments } from "@/components/note-attachments";
+import { photoWords } from "@/lib/read-text";
+import { textReader } from "@/lib/text-reader";
 import { listForNote as listAttachments } from "@/repositories/attachment-repository";
 import { getGuideState } from "@/services/guide-service";
 import { NoteSuggestions, ReviewFlag, SuggestionsLoading } from "@/components/note-suggestions";
@@ -326,6 +328,7 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
                       mimeType: attachment.mimeType,
                       size: `${Math.max(1, Math.round(attachment.byteSize / 1024))} KB`,
                       isImage: attachment.mimeType.startsWith("image/"),
+                      words: photoWords(attachment, textReader() !== null),
                       inText: note.content.includes(`/api/attachments/${attachment.id}`),
                     }))}
                   />

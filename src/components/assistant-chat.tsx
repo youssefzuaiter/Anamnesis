@@ -52,6 +52,7 @@ function CitationList({ citations }: { citations: Citation[] }) {
             ) : (
               <span className="font-medium text-text">{citation.title}</span>
             )}
+            {citation.photo && <span className="ml-1.5 text-text-muted [overflow-wrap:anywhere]">in the photo {citation.photo}</span>}
             {citation.page !== null && <span className="ml-1.5 font-mono text-text-muted">p. {citation.page}</span>}
             <p className="mt-0.5 line-clamp-2 text-text-muted">
               {citation.excerpt}

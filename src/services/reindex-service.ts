@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { indexEntity } from "@/lib/vector";
+import { indexPhoto } from "@/services/attachment-service";
 import {
   embeddableTextFor,
   projectTaskSummary,
@@ -31,11 +32,15 @@ export async function reindexEverything(
   ids?: string[],
 ): Promise<ReindexReport> {
   const only = ids ? { id: { in: ids } } : {};
-  const [notes, tasks, events, projects, courses, goals] = await Promise.all([
+  const [notes, photos, tasks, events, projects, courses, goals] = await Promise.all([
     prisma.note.findMany({
       // A locked note is never embedded: its text is ciphertext.
       where: { userId, deletedAt: null, locked: false, ...only },
       select: { id: true, title: true, content: true, tags: true },
+    }),
+    prisma.attachment.findMany({
+      where: { userId, readText: { not: null }, note: { deletedAt: null, ...only } },
+      select: { id: true, noteId: true, readText: true },
     }),
     prisma.task.findMany({
       where: { userId, deletedAt: null, ...only },
@@ -141,6 +146,11 @@ export async function reindexEverything(
       // One unembeddable row must not abandon the rest of the rebuild.
       report.failed++;
     }
+  }
+
+  for (const photo of photos) {
+    // Not counted: the report counts notes, and a photo is part of one.
+    if (!(await indexPhoto(userId, photo))) report.failed++;
   }
 
   return report;

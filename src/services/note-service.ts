@@ -12,6 +12,7 @@ import { assertCourseOwned } from "@/services/course-service";
 import { parseWikiLinks } from "@/lib/wiki-links";
 import { fieldsOf, fingerprint } from "@/lib/note-draft";
 import { normalizeLineBreaks } from "@/lib/note-text";
+import { indexNotePhotos } from "@/services/attachment-service";
 import { embeddableTextFor } from "@/services/embeddable-text";
 import * as linkRepository from "@/repositories/link-repository";
 import { resolveLinkTargets } from "@/services/embed-service";
@@ -41,7 +42,7 @@ export async function syncNoteIndex(userId: string, note: Note): Promise<void> {
     await indexEntity(userId, "note", note.id, embeddableTextFor.note(note), { pages: true });
   } catch (error) {
     console.error(`[WARN] Failed to index note ${note.id}:`, error);
-    await deleteEntityEmbeddings(userId, "note", note.id).catch(() => {});
+    await deleteEntityEmbeddings(userId, "note", note.id, null).catch(() => {});
   }
 }
 
@@ -198,6 +199,7 @@ export async function restoreNote(userId: string, noteId: string): Promise<Note>
   }
 
   await syncNoteIndex(userId, note);
+  await indexNotePhotos(userId, note.id);
   await syncNoteLinks(userId, note);
   await resyncReferrers(userId, note.title, note.id);
   return note;

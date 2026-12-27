@@ -454,17 +454,22 @@ model Message {
 /// directory rather than in Postgres — a database is a poor blob store, and
 /// keeping them out of it keeps the JSON export and the backups small.
 model Attachment {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   userId     String
   noteId     String
   filename   String
   mimeType   String
   byteSize   Int
-  storageKey String   @unique
-  createdAt  DateTime @default(now())
+  storageKey String    @unique
+  createdAt  DateTime  @default(now())
+  // The words in a photo (ROADMAP item 87): what was read, or the person's correction. "" is a photo without words. `readAt` with no text is
+  // a reading that failed; neither is a photo nobody has read.
+  readText   String?   @db.Text
+  readAt     DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user   User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   Note                 @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  chunks WorkspaceEmbedding[]
 
   @@index([noteId])
 }
@@ -493,13 +498,17 @@ model WorkspaceEmbedding {
   contentChunk String                      @db.Text
   // The page of an imported PDF this chunk came from (ROADMAP item 41); null for everything else.
   page         Int?
+  // The photo in the note this chunk was read from (ROADMAP item 87); null for the note's own text and everything else.
+  attachmentId String?
   embedding    Unsupported("vector(768)")?
   createdAt    DateTime                    @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([sourceType, sourceId])
+  @@index([attachmentId])
 }
 
 model FocusTelemetry {

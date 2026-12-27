@@ -11,6 +11,8 @@ const envSchema = z.object({
   OLLAMA_EMBEDDING_MODEL: z.string().min(1),
   /** Optional address of a self-hosted LibreTranslate (ROADMAP item 57). Unset: the local model translates. */
   TRANSLATE_URL: z.string().url().optional(),
+  /** Optional address of the Mac service that reads the text in photos (ROADMAP item 87, ops/read-text.mjs). Unset or empty: photos are not read. */
+  READ_TEXT_URL: z.preprocess((value) => value || undefined, z.string().url().optional()),
   /** Optional invite code for accounts after the first; see "Registration" in CLAUDE.md. */
   REGISTRATION_CODE: registrationCode,
 });
