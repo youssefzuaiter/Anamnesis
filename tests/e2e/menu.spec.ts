@@ -141,7 +141,7 @@ test("on a phone: the next page moves into the bar, and the button at the top fi
   await editor(page).getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: "More", exact: true })).toBeFocused();
 
-  await page.getByRole("button", { name: "Search or jump to a page" }).click();
+  await page.getByRole("button", { name: "Find anything" }).click();
   await palette(page).getByLabel("Search or jump to").fill("calen");
   await palette(page).getByRole("button", { name: /Calendar.*not in your menu/ }).click();
   await expect(page).toHaveURL(/\/calendar/);

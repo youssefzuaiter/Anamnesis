@@ -11,7 +11,7 @@ export function CommandPaletteButton() {
     <button
       type="button"
       data-tour="search"
-      aria-label="Search or jump to a page"
+      aria-label="Find anything"
       onClick={openPalette}
       className="-mr-2 inline-flex size-11 items-center justify-center rounded-xl text-text-muted hover:bg-surface-subtle sm:hidden"
     >
