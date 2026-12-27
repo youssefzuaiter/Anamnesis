@@ -1796,6 +1796,31 @@ line of the practice note could match a space in two places, so each `[[ ` doubl
 one Node process. My own review had read it and missed it. A space now has one place to match; 30,000 repeats take about 1 ms, a unit test holds it, and the
 old and new patterns agree on every short string tried.
 
+### The simpler menu
+
+ROADMAP item 84 (designed on the Design canvas and approved, then built). **Edit menu**, at the foot of the sidebar and in the phone's More sheet, opens a panel beside
+the menu with a tick per page; the menu changes as you tick. One migration adds `UserProfile.hiddenPages` (a text list with an empty default).
+
+- **What is hidden is stored, not what is shown**, so a page a later release adds shows by itself. `parseHidden` drops anything that is not a page that can be hidden.
+- **Hiding is only about the menu.** The address, the `g` shortcut, links and the palette still work, and Today still says how many cards are due. Today and Settings
+  cannot be hidden.
+- **The palette lists every page** (it knew 8 of 19), with "not in your menu" beside those that are not. A new page in `NAV_GROUPS` is in it by itself.
+- **A phone now has a button for the palette**, in the header. It had none, so a hidden page could not have been found there. The tour's "Search" stop points at it.
+- **A hidden page is listed while it, or a page under it, is open** (dashed). The "Keep it in the menu" strip is only on the page itself: on every note it would nag.
+- **The phone's bar** is Today, Notes, Tasks, Calendar, then the next pages in the menu's order. A visited hidden page never takes a place in it, nor do Audit trail, Trash
+  or Settings.
+- **Areas are a separate reason** (item 56). With School off its pages are not in the editor, are not counted, and the quick buttons leave earlier choices about them alone.
+- **One state for all of it** (`components/menu-provider.tsx`): `useOptimistic` over the saved list, so a save that fails puts the menu back. Each save sends the whole list.
+- **"Nothing in it yet"** covers the seven pages that show only what the person made (not Notes, Tasks or Calendar). It is asked for when the editor opens, never on a page load.
+- **`upsert` is safe here and was not in item 83.** Raced six at a time on a new account it failed 0 of 360 times with a real `update`, and 300 of 360 with an empty one.
+
+**Tests.** 9 unit (`menu`), 5 integration (`menu`), 7 browser (`menu.spec.ts`). Seventeen deliberate breakages: sixteen caught, and the survivor was the write above, which was
+then simplified. Both actions replayed with no session, and the save with nine kinds of bad input: refused, nothing written. Two older specs that looked for a button
+named "Edit" now ask for the exact name, because "Edit menu" matched too. Looked at in the browser at 1280, 700 and 375 px, light and dark.
+
+**Not done:** reordering pages; a sidebar that scrolls while the editor is open (on a short window its top may be out of sight until pages are hidden). **Not checked:** Safari, a
+real phone, a production build.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

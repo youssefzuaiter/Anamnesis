@@ -29,7 +29,7 @@ export async function createCards(
  * come back when the note is restored. Every count and the queue go through this, so the
  * nav badge, Today, the deck counts and the queue always agree.
  */
-function liveCards(userId: string): FlashcardWhereInput {
+export function liveCards(userId: string): FlashcardWhereInput {
   return { userId, OR: [{ noteId: null }, { note: { deletedAt: null } }] };
 }
 

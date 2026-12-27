@@ -57,20 +57,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** The phone's bottom bar: five slots at most, the rest live under More. */
-export const MOBILE_TABS: NavItem[] = [
-  { href: "/", label: "Today", icon: "today" },
-  { href: "/notes", label: "Notes", icon: "notes" },
-  { href: "/tasks", label: "Tasks", icon: "tasks", badge: "tasks" },
-  { href: "/calendar", label: "Calendar", icon: "calendar" },
-];
-
-export const MOBILE_MORE: NavItem[] = [
-  { href: "/ai", label: "Assistant", icon: "assistant" },
-  ...NAV_GROUPS.flatMap((group) => group.items).filter(
-    (item) => !MOBILE_TABS.some((tab) => tab.href === item.href),
-  ),
-];
+/** Not in the sidebar (see above), but a page of its own: under More on a phone, and in the command palette. */
+export const ASSISTANT: NavItem = { href: "/ai", label: "Assistant", icon: "assistant" };
 
 /** `/` is only active on itself; every other section owns its subpaths. */
 export function isActive(pathname: string, href: string): boolean {

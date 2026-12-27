@@ -6,7 +6,8 @@ import { Icon } from "@/components/icons";
 import { CommandPaletteTrigger } from "@/components/command-palette-trigger";
 import { SignOutButton } from "@/components/sign-out-button";
 import { isActive, type NavBadges } from "@/components/nav-items";
-import { navGroupsFor, type Areas } from "@/lib/areas";
+import { useMenu, useMenuState } from "@/components/menu-provider";
+import { menuCount } from "@/lib/menu";
 import { BrandLockup } from "@/components/brand";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { ShortcutsButton } from "@/components/shortcuts-provider";
@@ -19,13 +20,14 @@ function initials(name: string): string {
 export function AppSidebar({
   displayName,
   badges,
-  areas,
 }: {
   displayName: string;
   badges: NavBadges;
-  areas: Areas;
 }) {
   const pathname = usePathname();
+  const { areas, hidden, openEditor } = useMenuState();
+  const { groups, guest } = useMenu();
+  const hiddenCount = menuCount(areas, hidden).hidden;
 
   return (
     <aside data-chrome className="sticky top-0 hidden print:hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle bg-surface-subtle px-3 pb-3 pt-4 sm:flex">
@@ -36,7 +38,7 @@ export function AppSidebar({
       <CommandPaletteTrigger />
 
       <nav aria-label="Primary" className="flex flex-1 flex-col gap-4">
-        {navGroupsFor(areas).map((group) => (
+        {groups.map((group) => (
           <div key={group.label ?? "home"} className="flex flex-col gap-0.5">
             {group.label && (
               <p className="px-2.5 pb-1 text-xs font-semibold text-text-faint">
@@ -56,7 +58,7 @@ export function AppSidebar({
                     active
                       ? "bg-accent-soft font-semibold text-accent-ink"
                       : "font-medium text-text-muted hover:bg-surface-hover hover:text-text"
-                  }`}
+                  } ${item === guest ? "border border-dashed border-accent" : ""}`}
                 >
                   <Icon name={item.icon} />
                   <span>{item.label}</span>
@@ -74,6 +76,16 @@ export function AppSidebar({
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-border-subtle pt-3">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={openEditor}
+          className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+        >
+          <Icon name="pen" />
+          <span>Edit menu</span>
+          {hiddenCount > 0 && <span className="ml-auto text-xs font-semibold tabular-nums text-text-faint">{hiddenCount} hidden</span>}
+        </button>
         <ThemeSwitch variant="cycle" className="mb-1" />
         <ShortcutsButton />
         <div className="flex items-center gap-2.5 px-1.5 pb-2">

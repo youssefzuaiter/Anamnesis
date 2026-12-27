@@ -66,7 +66,7 @@ for (const theme of ["light", "dark"] as const) {
     // The chrome is gone ...
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
-    await expect(page.getByRole("button", { name: "Edit" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeHidden();
     await expect(page.locator('[aria-labelledby="around-heading"]')).toBeHidden();
     await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
     // ... and the note is not.
@@ -110,7 +110,7 @@ test("on screen the same note keeps its chrome and offers the print button", asy
   await page.goto(`/notes/${id}`);
   await openNoteMore(page);
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   let printed = 0;
   await page.exposeFunction("countPrint", () => printed++);
   await page.evaluate(() => {

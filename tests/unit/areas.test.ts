@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaOf, parseAreas, parseAreaFilter, keepForFilter, navGroupsFor, mobileMoreFor, categoryArea } from "@/lib/areas";
+import { areaOf, parseAreas, parseAreaFilter, keepForFilter, navGroupsFor, categoryArea } from "@/lib/areas";
 import { NAV_GROUPS } from "@/components/nav-items";
 
 test("what is stored is School unless it is exactly work or both", () => {
@@ -51,6 +51,4 @@ test("the menu hides Study pages when School is off, and nothing else", () => {
   const work = navGroupsFor("work").flatMap((g) => g.items.map((i) => i.href));
   for (const gone of ["/courses", "/cards", "/review", "/stats"]) assert.ok(!work.includes(gone), gone);
   for (const kept of ["/", "/tasks", "/calendar", "/plan", "/projects", "/goals", "/references", "/settings"]) assert.ok(work.includes(kept), kept);
-  assert.ok(!mobileMoreFor("work").some((i) => i.href === "/courses"));
-  assert.ok(mobileMoreFor("both").some((i) => i.href === "/courses"));
 });

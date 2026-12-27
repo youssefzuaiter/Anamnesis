@@ -40,7 +40,7 @@ export function GuideTour() {
     more = (
       <>
         <span className="hidden sm:inline" suppressHydrationWarning> On a keyboard, press {isMac ? "⌘K" : "Ctrl K"} anywhere.</span>
-        <span className="sm:hidden"> On a phone, it is under More.</span>
+        <span className="sm:hidden"> On a phone, it is the button at the top.</span>
       </>
     );
 
