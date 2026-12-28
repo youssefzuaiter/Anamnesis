@@ -6,7 +6,8 @@ const main = (page: Page) => page.locator("main");
 const nav = (page: Page) => page.getByRole("navigation", { name: "Primary" });
 const editor = (page: Page) => page.getByRole("dialog", { name: "Edit your menu" });
 const palette = (page: Page) => page.getByRole("dialog", { name: "Command palette" });
-const link = (page: Page, name: string) => nav(page).getByRole("link", { name, exact: true });
+/** Another spec may have left something due in the shared account, and then the link also says so: "Tasks 2 due". */
+const link = (page: Page, name: string) => nav(page).getByRole("link", { name: new RegExp(`^${name}(\\s*\\d+\\s*due)?$`) });
 
 async function sql(statement: string, params: unknown[] = []) {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
