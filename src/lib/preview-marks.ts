@@ -17,12 +17,6 @@ type Report = { source?: string; line?: number; ancestors?: HNode[] };
 
 const lines = (at: Position) => ({ dataLine: at.start.line, dataEnd: at.end.line });
 
-const LISTS = new Set(["ul", "ol"]);
-const textOf = (node: HNode): string => {
-  if (node.type === "text") return node.value ?? "";
-  return LISTS.has(node.tagName ?? "") ? "" : (node.children ?? []).map(textOf).join("");
-};
-
 /** Must run first, while every element still has its position: each block is put in a box that says which lines it is. */
 export function markLines() {
   return (tree: HNode) => {
@@ -37,7 +31,6 @@ export function markLines() {
           type: "checkbox",
           checked: node.properties?.checked === true,
           dataTaskLine: inside.position.start.line,
-          ariaLabel: textOf(inside).trim().replace(/\s+/g, " ") || "Task",
         };
       }
       node.children?.forEach((child) => items(child, inside));

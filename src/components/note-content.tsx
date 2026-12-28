@@ -263,12 +263,13 @@ export async function NoteContent({
         {children}
       </blockquote>
     ),
+    // Code, a table and a formula can be wider than the screen and scroll on their own, so the keyboard has to be able to reach them.
     // The block look lives on <pre>, so a fence is the same block with or
     // without a language; <code> inside it drops its inline-code look.
     // `className` is kept so the highlighter's `hljs` and `language-*`
     // classes survive.
     pre: ({ children }) => (
-      <pre className="overflow-x-auto rounded-lg bg-surface-subtle p-4 font-mono text-[13px] leading-relaxed [&>code]:rounded-none [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[1em]">
+      <pre tabIndex={0} role="group" aria-label="Code" className="overflow-x-auto rounded-lg bg-surface-subtle p-4 font-mono text-[13px] leading-relaxed [&>code]:rounded-none [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[1em]">
         {children}
       </pre>
     ),
@@ -280,7 +281,7 @@ export async function NoteContent({
       </code>
     ),
     table: ({ children }) => (
-      <div className="overflow-x-auto">
+      <div tabIndex={0} role="group" aria-label="Table" className="overflow-x-auto">
         <table className="w-full border-collapse text-left font-sans text-sm">
           {children}
         </table>

@@ -30,11 +30,11 @@ export default async function QuizPage({ searchParams }: PageProps<"/quiz">) {
           {scope && <p className="mb-2 font-medium">That {scope.kind} no longer exists.</p>}
           <p>
             Open a note or a course and choose Quiz me. Go to your{" "}
-            <Link href="/notes" className="text-accent hover:underline">
+            <Link href="/notes" className="text-accent underline underline-offset-2">
               Notes
             </Link>{" "}
             or your{" "}
-            <Link href="/courses" className="text-accent hover:underline">
+            <Link href="/courses" className="text-accent underline underline-offset-2">
               Courses
             </Link>
             .

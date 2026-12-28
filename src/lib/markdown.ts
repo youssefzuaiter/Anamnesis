@@ -1,3 +1,4 @@
+import { nameTasks, reachFormulas } from "@/lib/reading-access";
 import type { Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -65,6 +66,8 @@ export const remarkPlugins: NonNullable<Options["remarkPlugins"]> = [
  *   A language the highlighter does not know is left plain too; it never throws.
  */
 export const rehypePlugins: NonNullable<Options["rehypePlugins"]> = [
+  nameTasks,
   [rehypeKatex, { errorColor: "var(--warn)", strict: "ignore" }],
+  reachFormulas,
   [rehypeHighlight, { detect: false }],
 ];

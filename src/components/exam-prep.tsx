@@ -302,7 +302,7 @@ export function ExamPrep({
                     "No flashcards are due right now."
                   ) : (
                     <>
-                      <Link href="/cards" className="text-accent hover:underline">
+                      <Link href="/cards" className="text-accent underline underline-offset-2">
                         <strong>{plural(proposal.dueCards, "flashcard")} due</strong>
                       </Link>{" "}
                       now. Cards come due as you study, so open the queue at the start of a

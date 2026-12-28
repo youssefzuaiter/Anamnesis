@@ -77,7 +77,7 @@ export default async function GoalPage({
         {projects.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border-strong px-4 py-6 text-center text-sm text-text-muted">
             No projects yet. Link one from the{" "}
-            <Link href="/projects" className="text-accent hover:underline">
+            <Link href="/projects" className="text-accent underline underline-offset-2">
               Projects
             </Link>{" "}
             page.
@@ -114,7 +114,7 @@ export default async function GoalPage({
         {tasks.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border-strong px-4 py-6 text-center text-sm text-text-muted">
             No direct tasks. Assign one from the{" "}
-            <Link href="/tasks" className="text-accent hover:underline">
+            <Link href="/tasks" className="text-accent underline underline-offset-2">
               Tasks
             </Link>{" "}
             page.

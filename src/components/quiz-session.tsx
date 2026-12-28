@@ -314,7 +314,7 @@ export function QuizSession({ scope, label }: { scope: QuizScope; label: string 
               {question.kind === "generated" && (
                 <p className="text-xs text-text-muted">
                   From{" "}
-                  <Link href={`/notes/${question.noteId}`} className="text-accent hover:underline">
+                  <Link href={`/notes/${question.noteId}`} className="text-accent underline underline-offset-2">
                     {question.noteTitle}
                   </Link>
                 </p>
