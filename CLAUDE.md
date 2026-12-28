@@ -1897,6 +1897,21 @@ search and the assistant find them under the note and name the photo. A scanned 
   The setup script ran in a temporary home with `launchctl` and `docker` replaced by stand-ins, and a container reached the service through `host.docker.internal`. **Not run:** the script for real, the login agent, and the app in its container talking to it.
 - **Not built:** reading photos already there or brought by a vault import on their own (press "Read the text"); words on the Search page's literal matches and the command palette; attached PDFs; showing where in the photo the words are.
 
+### Automatic accessibility checks
+
+ROADMAP item 90 (*S*, not a demo item). `tests/e2e/accessibility.spec.ts` runs axe-core (4.14.1, a direct dev dependency; it was already installed through `eslint-config-next`) over all 47 pages and 14 things
+that open (the note tabs, the editor, More, the palette, the phone menu, calendar and collection views, an answer, search results), each in light and dark at 1280 and 375 px, against WCAG 2.0 to 2.2 A and AA. Any failure fails CI.
+
+- **A new page is checked without being added.** The list is `pageRoutes()`; a page with an id needs a row for its folder in `fill()`, and the test says so if there is none. The account is the spec's own, with the sample data and one of everything else.
+- **The theme is waited for.** The first version changed the colour scheme and measured at once: some "dark" results were the light theme, and nothing failed. It now loads the page per theme and asserts `data-theme` first.
+- **axe is injected with `page.evaluate`**, which the page's CSP does not reach, so the policy is unchanged and nothing of axe ships in the app.
+- **One rule is off**, `label-content-name-mismatch` (experimental in axe): calendar blocks say "09:30 to 10:30" for a visible "09:30–10:30" on purpose. The `next dev` badge is left out of the scan.
+- **Found and fixed.** A to-do box in a note had no name (`nameTasks` in `lib/reading-access.ts`, now for the reading view and print too, not only the preview). Wide code, tables and formulas scrolled only by mouse or touch
+  (`tabIndex=0` with a group name; so each is a Tab stop even when it fits, since the server cannot know). "Make one" in the password generator was 3.3:1 in light and 2.2:1 in dark, because two text colours were on one button.
+  The notes list's tick boxes were 16 px and month entries 21 px high; both are now at least 24. Links inside a sentence differed only by colour and are now underlined; a link on a line of its own still underlines on hover.
+  The exam card's countdown had an `aria-label` on a plain `div`; its words are simply read now.
+- **What it does not prove.** axe finds only part of what can be wrong: not whether a name makes sense, the order things are read in, or the results it marks "needs review" (not reported). No screen reader was used.
+
 ## Layout gotcha
 
 `main` in the dashboard shell carries `min-w-0`. It is a flex item, and a flex

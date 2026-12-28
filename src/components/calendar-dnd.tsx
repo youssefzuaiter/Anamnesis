@@ -93,7 +93,7 @@ function DroppableDayCell({ day }: { day: CalendarDay }) {
             <Link
               href={`/tasks/${task.id}`}
               title={`${formatTime(task.start)} ${task.title} (time block)`}
-              className={`block truncate rounded-md border-[1.5px] border-dashed border-border-strong px-1.5 py-0.5 text-xs leading-tight transition-colors hover:border-control ${
+              className={`block truncate rounded-md border-[1.5px] border-dashed border-border-strong px-1.5 py-1 text-xs leading-tight transition-colors hover:border-control ${
                 task.done ? "text-text-faint line-through" : "text-text-muted"
               }`}
             >
@@ -107,7 +107,7 @@ function DroppableDayCell({ day }: { day: CalendarDay }) {
             <Link
               href={`/calendar/${event.id}`}
               title={`${formatTime(event.startTime)} ${event.title}`}
-              className="block truncate rounded-md border border-[color-mix(in_srgb,var(--accent)_26%,transparent)] bg-accent-soft px-1.5 py-0.5 text-xs font-medium leading-tight text-accent-ink transition-colors hover:border-accent"
+              className="block truncate rounded-md border border-[color-mix(in_srgb,var(--accent)_26%,transparent)] bg-accent-soft px-1.5 py-1 text-xs font-medium leading-tight text-accent-ink transition-colors hover:border-accent"
             >
               {formatTime(event.startTime)} {event.recurrenceId && "↻ "}
               {event.title}

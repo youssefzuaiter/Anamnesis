@@ -30,12 +30,12 @@ export function ExamReadinessCard({ readiness }: { readiness: ExamReadiness }) {
             {readiness.code} · {DAY.format(readiness.dueDate)} · {TIME.format(readiness.dueDate)}
           </p>
         </div>
-        <div className="shrink-0 text-right text-warn" aria-label={`${count.big} ${count.small}`.trim()}>
-          <p aria-hidden="true" className={`font-bold leading-none ${count.small ? "text-3xl" : "text-xl"}`}>
+        <div className="shrink-0 text-right text-warn">
+          <p className={`font-bold leading-none ${count.small ? "text-3xl" : "text-xl"}`}>
             {count.big}
           </p>
           {count.small && (
-            <p aria-hidden="true" className="mt-0.5 text-[13px] font-semibold">
+            <p className="mt-0.5 text-[13px] font-semibold">
               {count.small}
             </p>
           )}

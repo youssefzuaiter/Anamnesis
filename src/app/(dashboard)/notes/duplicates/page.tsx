@@ -63,7 +63,7 @@ export default async function DuplicatesPage() {
           <p className="mt-8 rounded-xl border border-border-subtle bg-surface p-4 text-sm text-text-muted">
           No duplicates found. Notes are compared by what they are about, using the search index, so a note saved while the local model was stopped is not
           compared until you rebuild the index in{" "}
-          <Link href="/settings" className="text-accent hover:underline">
+          <Link href="/settings" className="text-accent underline underline-offset-2">
             Settings
           </Link>
           .

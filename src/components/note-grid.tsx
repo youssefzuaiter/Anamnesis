@@ -61,7 +61,7 @@ export function NoteGrid({
                 checked={checked}
                 aria-label={`Select ${note.title}`}
                 onChange={() => toggle(note.id)}
-                className="absolute right-3 top-3 z-10 size-4 accent-[var(--accent)]"
+                className="absolute right-2.5 top-4 z-10 size-6 accent-[var(--accent)]"
               />
               <Link
                 href={`/notes/${note.id}`}

@@ -206,7 +206,7 @@ export function VaultImportForm() {
             <Findings report={phase.report} />
             <p className="text-sm text-text-muted">
               If search does not find them yet, rebuild the search index in{" "}
-              <Link href="/settings" className="text-accent hover:underline">
+              <Link href="/settings" className="text-accent underline underline-offset-2">
                 Settings
               </Link>
               : a note saved while the local model was stopped is left out of semantic search until then.

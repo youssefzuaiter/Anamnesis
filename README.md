@@ -119,7 +119,7 @@ If Ollama is not running, the notes page falls back to keyword matching and says
 | Validation | Zod, for form input and AI tool calls |
 | Local AI | Ollama: `llama3.2:3b` for chat and tool calling, `nomic-embed-text` for 768-dimension embeddings |
 | Styling | Tailwind CSS 4 |
-| Testing | Node test runner (unit and integration), Playwright (end-to-end), custom AI evaluation suite |
+| Testing | Node test runner (unit and integration), Playwright (end-to-end), axe-core (accessibility of every page, light and dark), custom AI evaluation suite |
 | CI | GitHub Actions |
 
 ---

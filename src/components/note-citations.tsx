@@ -54,7 +54,7 @@ function citeText(text: string, ctx: CitationContext, rest: (text: string) => Re
           key={`c${index}`}
           href={single ? `/references/${ctx.ids.get(single.key)}` : "#note-references"}
           title={single ? plain(single, ctx.apa) : undefined}
-          className="text-accent-ink decoration-[1.5px] underline-offset-[3px] hover:underline"
+          className="text-accent-ink underline decoration-[1.5px] underline-offset-[3px]"
         >
           {label}
         </Link>,

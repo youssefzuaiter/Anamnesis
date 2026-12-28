@@ -79,7 +79,7 @@ export function FocusTimerCard({
   ) : (
     <>
       Not remembered. This is just a clock. To keep timer time under its course, turn on “Remember timer sessions” on the{" "}
-      <Link href="/focus" className="text-accent hover:underline">
+      <Link href="/focus" className="text-accent underline underline-offset-2">
         Focus page
       </Link>
       .
@@ -116,7 +116,7 @@ export function FocusTimerCard({
             <p className="text-sm text-text-muted">
               A timer is running on{" "}
               {snapshot.taskTitle && snapshot.taskId ? (
-                <Link href={`/tasks/${snapshot.taskId}`} className="font-medium text-accent hover:underline">
+                <Link href={`/tasks/${snapshot.taskId}`} className="font-medium text-accent underline underline-offset-2">
                   {snapshot.taskTitle}
                 </Link>
               ) : (

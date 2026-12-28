@@ -5,7 +5,8 @@ import { generatePassphrase, generatePassword, passphraseBits, passwordBits, str
 
 const fill = (array: Uint32Array) => crypto.getRandomValues(array);
 const FIELD = "min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 text-sm text-text focus:border-accent focus:outline-none";
-const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-lg border border-border-strong px-4 text-sm font-semibold text-text transition-colors hover:bg-surface-subtle disabled:opacity-60";
+const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60";
+const QUIET = `${BUTTON} border border-border-strong text-text hover:bg-surface-subtle`;
 
 type Mode = "password" | "passphrase";
 
@@ -132,9 +133,9 @@ export function PasswordGenerator({ onUse }: { onUse?: (password: string) => voi
         <input id={`${id}-out`} readOnly type={shown ? "text" : "password"} value={value} placeholder="Press Make one" autoComplete="off" spellCheck={false} className={`${FIELD} font-mono`} />
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => make(mode, pw, phrase)} className={`${BUTTON} bg-accent text-on-accent hover:bg-accent-hover`}>{value ? "Make another" : "Make one"}</button>
-          <button type="button" onClick={() => void copy()} disabled={value === ""} className={BUTTON}>Copy</button>
-          <button type="button" onClick={() => setShown(!shown)} disabled={value === ""} className={BUTTON}>{shown ? "Hide" : "Show"}</button>
-          {onUse && <button type="button" onClick={() => onUse(value)} disabled={value === ""} className={BUTTON}>Use this</button>}
+          <button type="button" onClick={() => void copy()} disabled={value === ""} className={QUIET}>Copy</button>
+          <button type="button" onClick={() => setShown(!shown)} disabled={value === ""} className={QUIET}>{shown ? "Hide" : "Show"}</button>
+          {onUse && <button type="button" onClick={() => onUse(value)} disabled={value === ""} className={QUIET}>Use this</button>}
         </div>
         {value !== "" && (
           <p data-testid="strength" className="text-[13px] text-text-muted">

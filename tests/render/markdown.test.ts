@@ -140,3 +140,16 @@ test("rehype-katex renders with the same KaTeX version whose stylesheet the app 
   ).version;
   assert.equal(usedByRehype, shipped);
 });
+
+test("a to-do box is named after its own words, without the list under it", () => {
+  const boxes = render("- [ ] Read **chapter 4**\n  - [x] Take notes\n- [ ]  $x^2$ by hand\n- [ ] [[Plan]]").match(/<input[^>]*>/g) ?? [];
+  assert.deepEqual(
+    boxes.map((box) => /aria-label="([^"]*)"/.exec(box)?.[1]),
+    ["Read chapter 4", "Take notes", "x^2 by hand", "[[Plan]]"],
+  );
+});
+
+test("a formula on its own line can be reached with the keyboard, one in a sentence is not a stop", () => {
+  assert.match(render("$$\nx^2\n$$"), /<span class="katex-display" tabindex="0" role="group" aria-label="Formula">/i);
+  assert.doesNotMatch(render("So $x^2$ it is."), /tabindex/i);
+});

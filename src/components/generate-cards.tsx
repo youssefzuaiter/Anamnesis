@@ -39,7 +39,7 @@ export function GenerateCards({
           ? `${existing} ${existing === 1 ? "card" : "cards"} from this note`
           : "No cards from this note yet"}
         {" · "}
-        <Link href="/cards" className="text-accent hover:underline">
+        <Link href="/cards" className="text-accent underline underline-offset-2">
           review queue
         </Link>
       </p>

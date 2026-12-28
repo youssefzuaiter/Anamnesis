@@ -111,7 +111,7 @@ export default async function SettingsPage() {
             One Markdown file for each note, with its attachments beside them and your{" "}
             <code className="font-mono">[[links]]</code> as they are, so Obsidian opens it as a vault. Restore from one
             under{" "}
-            <Link href="/notes/import" className="text-accent hover:underline">
+            <Link href="/notes/import" className="text-accent underline underline-offset-2">
               Import notes
             </Link>
             . Only notes and their attachments are in it: tasks, events, flashcards, grades, earlier versions and deleted
