@@ -5395,6 +5395,10 @@ those are pinned to each other and each pull request runs the whole suite, model
 jobs included. The "Dependency review" check fails a pull request that introduces a
 runtime dependency with a known high-severity vulnerability.
 
+**Prisma stays on 7 until it is moved by hand.** Prisma 8 has no `prisma generate` (our `postinstall` and Dockerfile run it) and replaces the
+generated client with a contract file. Dependabot's PR 153 moved only the CLI and left the client on 7, so every CI job failed at the install, and
+it pulled in a `tar` with a high-severity advisory. `dependabot.yml` ignores Prisma majors, as it does Node's; updates within 7 still arrive.
+
 **Why some alerts say "runtime".** `prisma` is in `dependencies` so the image can run
 `migrate deploy`, which makes everything the Prisma CLI pulls in (its Studio UI's
 `lodash`, its dev server's `fast-uri`) count as runtime to Dependabot and to the
