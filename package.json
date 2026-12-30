@@ -26,7 +26,7 @@
     "hast-util-to-html": "9.0.7",
     "hast-util-to-mdast": "10.1.4",
     "htmlparser2": "12.0.0",
-    "katex": "^0.19.1",
+    "katex": "^0.19.2",
     "linkedom": "^0.18.15",
     "mdast-util-gfm": "3.1.0",
     "mdast-util-to-markdown": "2.2.6",
