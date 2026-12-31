@@ -12,6 +12,7 @@ allowBuilds:
 # versions, and 0.16 has an open advisory (patched in 0.18.2). Forcing one
 # version fixes both. Remove this once rehype-katex allows katex 0.19 itself;
 # tests/render/markdown.test.ts fails if the versions ever drift apart again.
+# "$katex" means the version package.json asks for. A fixed number here silently cancelled Dependabot's bump to 0.19.2 (PR 154).
 # `effect` comes in through prisma's config package (Dependabot alert 17: a ReDoS in Schema.TemplateLiteral, patched in 3.22.1), and
 # cross-spawn 7.0.6 through eslint, development only (command injection on Windows, patched in 7.1.0). Forced to the patched releases;
 # remove each once the package that asks for it allows a patched range itself.
@@ -23,7 +24,7 @@ allowBuilds:
 # clipper's document) still asks for htmlparser2 10, the one thing holding domutils 3, which has no patched release. It is given the
 # htmlparser2 12 the clipper already parses with. Remove once linkedom asks for 12 itself.
 overrides:
-  katex: 0.19.1
+  katex: "$katex"
   effect: 3.22.1
   "cross-spawn@7": 7.1.2
   mysql2: 3.25.0
