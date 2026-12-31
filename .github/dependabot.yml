@@ -24,6 +24,16 @@ updates:
         patterns: ["prisma", "@prisma/*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # Prisma 8 is a different tool, not a newer 7: it has no `prisma generate`
+    # (our postinstall and Dockerfile run it) and replaces the generated client
+    # with a contract file. Dependabot moved only the CLI to 8 and left the client
+    # on 7 (PR 153), so the install itself failed. Moving is a project of its own,
+    # done by hand with the migrations rehearsed; updates within 7 still arrive.
+    ignore:
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
